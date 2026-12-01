@@ -1,0 +1,27 @@
+# Mantém o Supabase ativo: o plano gratuito pausa o projeto depois de ~7 dias sem uso,
+# e aí ninguém consegue entrar no sistema. A cada 3 dias esta rotina faz um acesso leve
+# ao banco (função manter_ativo, que só responde "ok" e não mexe em nenhum dado).
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: '17 11 */3 * *'   # a cada 3 dias, por volta das 8h17 (Brasília)
+  workflow_dispatch: {}        # permite rodar na mão pela aba Actions
+
+jobs:
+  acessar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acessar o banco
+        env:
+          URL: https://ivonwgbulavkhzapytkh.supabase.co
+          KEY: sb_publishable_HW7BHDdzfDmGE55WxttSUw_ncjDGjSx
+        run: |
+          resposta=$(curl -sS -w '\n%{http_code}' -X POST "$URL/rest/v1/rpc/manter_ativo" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "$resposta"
+          codigo=$(echo "$resposta" | tail -n1)
+          if [ "$codigo" != "200" ]; then
+            echo "O Supabase não respondeu como esperado (código $codigo). Pode estar pausado: reative em supabase.com."
+            exit 1
+          fi
