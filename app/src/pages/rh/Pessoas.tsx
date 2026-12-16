@@ -336,8 +336,8 @@ export default function Pessoas() {
             <div className="linha entre"><h2>Histórico de {historico.nome}</h2><button className="pequeno" onClick={() => setHistorico(null)}>Fechar</button></div>
             {historico.linhas.length === 0 ? <p className="muted">Sem resultados registrados.</p> : (
               <div className="tabela-box"><table>
-                <thead><tr><th>Ano</th><th>Rodada</th><th>Faixa</th><th>Nota</th></tr></thead>
-                <tbody>{historico.linhas.map((l, i) => <tr key={i}><td>{l.ano}</td><td>{l.rodada}</td><td>{l.faixa ?? '—'}</td><td>{l.nota == null ? '—' : Number(l.nota).toFixed(2).replace('.', ',')}</td></tr>)}</tbody>
+                <thead><tr><th>Ano</th><th>Rodada</th><th>Classificação</th></tr></thead>
+                <tbody>{historico.linhas.map((l, i) => <tr key={i}><td>{l.ano}</td><td>{l.rodada}</td><td>{l.faixa ?? '—'}</td></tr>)}</tbody>
               </table></div>
             )}
             <HistoricoRespostas pessoaId={historico.id} titulo="Respostas das rodadas históricas" />
