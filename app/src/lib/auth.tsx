@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase, PESSOA_COLS, type Pessoa } from './supabase'
+import { supabase, type Pessoa } from './supabase'
 
 interface AuthCtx {
   carregando: boolean
@@ -45,35 +45,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // Perfil de acesso: uma consulta só (meu_acesso) e só quando muda a pessoa logada.
+  // A renovação automática do login (a cada hora) não recarrega nada nem mostra "Carregando".
+  // O último perfil fica guardado neste navegador para a tela abrir na hora; a consulta confirma logo depois.
+  const usuario = sessao?.user.id ?? null
   useEffect(() => {
     let ativo = true
-    async function carregar() {
-      if (!sessaoLida) return
-      if (!sessao) { setEu(null); setCarregando(false); return }
-      setCarregando(true)
-      const { data } = await supabase.from('pessoas').select(PESSOA_COLS).eq('user_id', sessao.user.id).maybeSingle()
-      const p = data as Pessoa | null
-      let equipe = false
-      let auto = false
-      if (p) {
-        const { count } = await supabase.from('pessoas').select('id', { count: 'exact', head: true }).eq('gestor_id', p.id).eq('ativo', true)
-        equipe = (count ?? 0) > 0
-        // Autoavaliação: o perfil tem esse bloco no Ciclo Avaliativo, ou a pessoa já teve uma
-        const [{ count: jaTeve }, { count: perfilTem }] = await Promise.all([
-          supabase.from('avaliacoes').select('id, rodada:rodadas!inner(tipo)', { count: 'exact', head: true })
-            .eq('avaliado_id', p.id).eq('avaliador_id', p.id).eq('grupo', 'auto').eq('rodada.tipo', 'avaliativo'),
-          p.perfil_id
-            ? supabase.from('formulario_blocos').select('id, formulario:formularios!inner(perfil_id, tipo_rodada, ativo)', { count: 'exact', head: true })
-                .eq('grupo', 'auto').eq('formulario.perfil_id', p.perfil_id).eq('formulario.tipo_rodada', 'avaliativo').eq('formulario.ativo', true)
-            : Promise.resolve({ count: 0 }),
-        ])
-        auto = (jaTeve ?? 0) > 0 || (perfilTem ?? 0) > 0
-      }
-      if (ativo) { setEu(p); setTemEquipe(equipe); setTemAuto(auto); setCarregando(false) }
-    }
-    carregar()
+    if (!sessaoLida) return
+    if (!usuario) { setEu(null); setTemEquipe(false); setTemAuto(false); setCarregando(false); return }
+    const guardado = lerAcesso(usuario)
+    if (guardado) { setEu(guardado.eu); setTemEquipe(guardado.equipe); setTemAuto(guardado.auto); setCarregando(false) }
+    else setCarregando(true)
+    supabase.rpc('meu_acesso').then(({ data, error }) => {
+      if (!ativo) return
+      if (error) { if (!guardado) { setEu(null); setCarregando(false) } return }
+      const r = data as { pessoa: Pessoa | null; tem_equipe: boolean; tem_autoavaliacao: boolean } | null
+      const acesso = { eu: r?.pessoa ?? null, equipe: !!r?.tem_equipe, auto: !!r?.tem_autoavaliacao }
+      setEu(acesso.eu); setTemEquipe(acesso.equipe); setTemAuto(acesso.auto); setCarregando(false)
+      guardarAcesso(usuario, acesso.eu ? acesso : null)
+    })
     return () => { ativo = false }
-  }, [sessao, sessaoLida])
+  }, [usuario, sessaoLida])
 
   const valor: AuthCtx = {
     carregando,
@@ -83,12 +75,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ehAdmin: eu?.papel === 'admin_rh',
     temEquipe,
     temAutoavaliacao: temAuto,
-    sair: async () => { marcarSenhaPendente(false); await supabase.auth.signOut() },
+    sair: async () => { marcarSenhaPendente(false); guardarAcesso(usuario, null); await supabase.auth.signOut() },
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }
 
 export const useAuth = () => useContext(Ctx)
+
+// Último perfil de acesso desta pessoa neste navegador (só para abrir rápido; o banco confirma em seguida).
+type Acesso = { eu: Pessoa | null; equipe: boolean; auto: boolean }
+const chaveAcesso = (u: string) => `avd:acesso:${u}`
+function lerAcesso(u: string): Acesso | null {
+  try { const v = localStorage.getItem(chaveAcesso(u)); return v ? (JSON.parse(v) as Acesso) : null } catch { return null }
+}
+function guardarAcesso(u: string | null, a: Acesso | null) {
+  if (!u) return
+  try { if (a) localStorage.setItem(chaveAcesso(u), JSON.stringify(a)); else localStorage.removeItem(chaveAcesso(u)) } catch { /* sem storage */ }
+}
 
 // Login por CPF: no Auth o login técnico é <cpf>@login.emais.app (nunca recebe e-mail).
 export const DOMINIO_LOGIN = 'login.emais.app'

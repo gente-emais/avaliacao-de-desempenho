@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { iniciais } from '../lib/format'
@@ -76,7 +76,7 @@ export default function Layout() {
         </aside>
         <main className="conteudo">
           {trocou && <div className="aviso pend">Outra aba deste navegador entrou com outro login. Esta janela agora está como <strong>{eu?.nome}</strong>. Para testar vários usuários ao mesmo tempo, use uma janela anônima ou outro navegador para cada login.</div>}
-          <Outlet />
+          <Suspense fallback={<p className="muted">Carregando…</p>}><Outlet /></Suspense>
         </main>
       </div>
     </div>

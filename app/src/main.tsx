@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './styles.css'
@@ -7,7 +7,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
-import PrimeiroAdmin from './pages/PrimeiroAdmin'
+const PrimeiroAdmin = lazy(() => import('./pages/PrimeiroAdmin'))
 import Inicio from './pages/participante/Inicio'
 import Equipe from './pages/participante/Equipe'
 import Formulario from './pages/participante/Formulario'
@@ -15,12 +15,12 @@ import Diario from './pages/participante/Diario'
 import MeuResultado from './pages/participante/MeuResultado'
 import Pdi from './pages/participante/Pdi'
 import OneAOne from './pages/participante/OneAOne'
-import Pessoas from './pages/rh/Pessoas'
-import Rodadas from './pages/rh/Rodadas'
-import Acompanhamento from './pages/rh/Acompanhamento'
-import Resultados from './pages/rh/Resultados'
-import Configuracao from './pages/rh/Configuracao'
-import PainelEstrategico from './pages/rh/PainelEstrategico'
+const Pessoas = lazy(() => import('./pages/rh/Pessoas'))
+const Rodadas = lazy(() => import('./pages/rh/Rodadas'))
+const Acompanhamento = lazy(() => import('./pages/rh/Acompanhamento'))
+const Resultados = lazy(() => import('./pages/rh/Resultados'))
+const Configuracao = lazy(() => import('./pages/rh/Configuracao'))
+const PainelEstrategico = lazy(() => import('./pages/rh/PainelEstrategico'))
 import Visoes from './pages/Visoes'
 import { opcoesVisao, visaoGuardada } from './lib/visao'
 
@@ -48,6 +48,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <Suspense fallback={null}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
@@ -75,6 +76,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   </React.StrictMode>,
