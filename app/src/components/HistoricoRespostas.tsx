@@ -84,6 +84,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   const [res, setRes] = useState<Res[]>([])
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [rodadaSel, setRodadaSel] = useState<string>('')
+  const [abertos, setAbertos] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     setLinhas(null)
@@ -122,6 +123,10 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
       .map((x) => ({ grupo: x.grupo, avaliador: x.avaliador, ...montarGrupo(x.ls) }))
   }, [linhas, atual])
 
+  // Ao trocar de rodada, só o primeiro tipo de avaliação vem aberto (a tela não fica extensa)
+  const primeiro = grupos[0] ? `${grupos[0].grupo}|${grupos[0].avaliador}` : ''
+  useEffect(() => { setAbertos(primeiro ? new Set([primeiro]) : new Set()) }, [atual?.id, primeiro])
+
   if (linhas === null) return <section className="card"><h2>{titulo}</h2><p className="muted">Carregando…</p></section>
   if (!rodadas.length) return null
   const resultado = atual ? res.find((r) => r.rodada_id === atual.id) : undefined
@@ -143,14 +148,27 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
           {faixaAuto && <div><span className="muted">Na autoavaliação</span><span className={`faixa-chip ${classeDa(faixaAuto)}`}>{faixaAuto}</span></div>}
         </div>
       )}
-      {grupos.map((g) => (
-        <div key={`${g.grupo}|${g.avaliador}`} className="hist-grupo">
-          <h3>{TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}{g.avaliador ? <span className="muted"> · {g.avaliador}</span> : null}</h3>
+      {grupos.length > 1 && (
+        <div className="linha">
+          <button type="button" className="pequeno" onClick={() => setAbertos(new Set(grupos.map((g) => `${g.grupo}|${g.avaliador}`)))}>Abrir tudo</button>
+          <button type="button" className="pequeno" onClick={() => setAbertos(new Set())}>Fechar tudo</button>
+        </div>
+      )}
+      {grupos.map((g) => {
+        const k = `${g.grupo}|${g.avaliador}`
+        return (
+        <details key={k} className="hist-grupo" open={abertos.has(k)}
+          onToggle={(e) => { const aberto = (e.currentTarget as HTMLDetailsElement).open; setAbertos((a) => { const n = new Set(a); if (aberto) n.add(k); else n.delete(k); return n }) }}>
+          <summary>
+            <h3>{TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}{g.avaliador ? <span className="muted"> · {g.avaliador}</span> : null}</h3>
+            <span className="muted">{g.valores.length ? `${g.valores.length} ${g.valores.length === 1 ? 'valor' : 'valores'}` : ''}{g.valores.length && g.outros.length ? ' · ' : ''}{g.outros.length ? `${g.outros.length} ${g.outros.length === 1 ? 'outro bloco' : 'outros blocos'}` : ''}</span>
+          </summary>
+          <div className="hist-grupo-corpo">
           {g.valores.length > 0 && (
             <div className="hist-valores">
               {g.valores.map((v) => (
-                <article key={v.nome} className="hist-valor">
-                  <header><span className="hist-icone">{v.icone}</span><strong>{v.nome}</strong></header>
+                <details key={v.nome} className="hist-valor" open>
+                  <summary><span className="hist-icone">{v.icone}</span><strong>{v.nome}</strong><span className="hist-qtd">{v.itens.length} {v.itens.length === 1 ? 'pergunta' : 'perguntas'}</span></summary>
                   {v.itens.map((it, i) => (
                     <div key={i} className="hist-item">
                       <div className="hist-pergunta">
@@ -160,7 +178,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
                       {it.evidencia && <blockquote className="hist-evidencia"><span>Evidência</span>{it.evidencia}</blockquote>}
                     </div>
                   ))}
-                </article>
+                </details>
               ))}
             </div>
           )}
@@ -174,8 +192,10 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
               </dl>
             </details>
           ))}
-        </div>
-      ))}
+          </div>
+        </details>
+        )
+      })}
     </section>
   )
 }

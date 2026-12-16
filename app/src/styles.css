@@ -391,11 +391,20 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 .faixa-chip.grande { font-size: 18px; padding: 6px 16px; }
 .faixa-chip.f1 { background: #f8ddd3; color: #8a3416; } .faixa-chip.f2 { background: #ffefab; color: #5c4a00; }
 .faixa-chip.f3 { background: #d5f5ea; color: #14604f; } .faixa-chip.f4 { background: #1e756a; color: #fff; } .faixa-chip.f0 { background: var(--neutro-bg); color: var(--muted); }
-.hist-grupo { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--gelo); padding-top: 16px; }
-.hist-grupo h3 { font-size: 17px; }
+.hist-grupo { border: 1px solid var(--gelo); border-radius: 14px; background: #fff; }
+.hist-grupo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; }
+.hist-grupo > summary::-webkit-details-marker, .hist-valor > summary::-webkit-details-marker { display: none; }
+.hist-grupo > summary::before, .hist-valor > summary::before { content: ''; flex: none; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+.hist-grupo[open] > summary::before, .hist-valor[open] > summary::before { transform: rotate(45deg); }
+.hist-grupo > summary:hover { background: var(--fundo); }
+.hist-grupo > summary h3 { font-size: 17px; flex: 1; }
+.hist-grupo-corpo { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .hist-grupo > summary::before, .hist-valor > summary::before { transition: none; } }
 .hist-valores { display: grid; gap: 14px; }
 .hist-valor { border: 1px solid var(--gelo); border-radius: 14px; background: #fff; overflow: hidden; }
-.hist-valor header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--ok-bg); color: var(--verde-escuro); font-size: 15px; }
+.hist-valor > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--ok-bg); color: var(--verde-escuro); font-size: 15px; }
+.hist-valor:not([open]) > summary { border-radius: 14px; }
+.hist-qtd { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
 .hist-icone { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
 .hist-icone svg { width: 20px; height: 20px; }
 .hist-item { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
