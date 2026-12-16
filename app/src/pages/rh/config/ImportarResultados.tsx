@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase, rpc } from '../../../lib/supabase'
+import ImportarMindsight, { ehExportacaoMindsight } from './ImportarMindsight'
 
 // Importação de resultados de rodadas anteriores (ex.: exportação da Mindsight) com de/para.
 const CAMPOS = [
@@ -41,6 +42,7 @@ export default function ImportarResultados() {
   const [faixasSistema, setFaixasSistema] = useState<FaixaSis[]>([])
   const [previa, setPrevia] = useState<Previa | null>(null)
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
+  const [detalhada, setDetalhada] = useState(false)
 
   useEffect(() => {
     supabase.from('faixas_classificacao').select('nome, minimo, maximo').is('rodada_id', null).order('ordem')
@@ -56,6 +58,8 @@ export default function ImportarResultados() {
     if (!linhas.length) return setMsg({ t: 'A planilha está vazia.', c: 'erro' })
     const cols = Object.keys(linhas[0])
     setArquivo(f.name); setColunas(cols); setLinhasBrutas(linhas)
+    // Exportação detalhada da Mindsight (uma linha por resposta): fluxo próprio
+    setDetalhada(ehExportacaoMindsight(cols))
     // Sugestão automática do de/para de colunas
     const sugestao = {} as Record<Campo, string>
     for (const c of CAMPOS) {
@@ -111,12 +115,15 @@ export default function ImportarResultados() {
   }
 
   const exemplo = linhasBrutas[0]
+  if (detalhada && linhasBrutas.length) {
+    return <ImportarMindsight key={arquivo} arquivo={arquivo} linhas={linhasBrutas} onTrocar={() => { setDetalhada(false); setLinhasBrutas([]); setColunas([]); setArquivo('') }} />
+  }
   return (
     <>
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
       <section className="card">
         <h2>1. Rodada e arquivo</h2>
-        <p className="muted">Importe os resultados de uma rodada anterior (por exemplo, a exportação da Mindsight). A rodada entra como histórica e somente leitura.</p>
+        <p className="muted">Importe os resultados de uma rodada anterior. A rodada entra como histórica e somente leitura. A exportação detalhada da Mindsight (uma linha por resposta, das três rodadas) é reconhecida sozinha: o sistema guarda as respostas e calcula o resultado por pessoa.</p>
         <div className="grade" style={{ ['--min' as string]: '220px' }}>
           <label className="campo">Nome da rodada<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ciclo Avaliativo 2024 (Mindsight)" /></label>
           <label className="campo">Ano<input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value))} /></label>

@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
 import { supabase, rpc, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import FormColaborador from '../../components/FormColaborador'
+import HistoricoRespostas from '../../components/HistoricoRespostas'
 import { data as dataBr } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 
@@ -53,7 +54,7 @@ export default function Pessoas() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [editar, setEditar] = useState<PessoaLista | 'novo' | null>(null)
   const [mostrarImport, setMostrarImport] = useState(false)
-  const [historico, setHistorico] = useState<{ nome: string; linhas: { ano: number; rodada: string; faixa: string | null; nota: number | null }[] } | null>(null)
+  const [historico, setHistorico] = useState<{ id: string; nome: string; linhas: { ano: number; rodada: string; faixa: string | null; nota: number | null }[] } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
 
@@ -167,7 +168,7 @@ export default function Pessoas() {
     const { data } = await supabase.from('resultados').select('faixa_nome, nota_final, rodada:rodadas(nome, ano)').eq('pessoa_id', p.id)
     const l = ((data as unknown as { faixa_nome: string | null; nota_final: number | null; rodada: { nome: string; ano: number } }[]) ?? [])
       .map((x) => ({ ano: x.rodada.ano, rodada: x.rodada.nome, faixa: x.faixa_nome, nota: x.nota_final })).sort((a, b) => b.ano - a.ano)
-    setHistorico({ nome: p.nome, linhas: l })
+    setHistorico({ id: p.id, nome: p.nome, linhas: l })
   }
   function exportarBase() {
     const csv = [['Nome', 'E-mail', 'CPF', 'Cargo', 'Área', 'Perfil', 'Gestor', 'Gestor secundário', 'Papel', 'Ativo', 'Login'],
@@ -339,6 +340,7 @@ export default function Pessoas() {
                 <tbody>{historico.linhas.map((l, i) => <tr key={i}><td>{l.ano}</td><td>{l.rodada}</td><td>{l.faixa ?? '—'}</td><td>{l.nota == null ? '—' : Number(l.nota).toFixed(2).replace('.', ',')}</td></tr>)}</tbody>
               </table></div>
             )}
+            <HistoricoRespostas pessoaId={historico.id} titulo="Respostas das rodadas históricas" />
             <p className="muted">Consultado em {dataBr(new Date().toISOString())}</p>
           </aside>
         </div>

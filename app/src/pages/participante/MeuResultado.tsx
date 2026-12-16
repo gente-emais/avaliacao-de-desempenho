@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, rpc } from '../../lib/supabase'
+import HistoricoRespostas from '../../components/HistoricoRespostas'
 import { useAuth } from '../../lib/auth'
 
 // Devolutiva do colaborador: mostra só a classificação (faixa), sem notas numéricas.
@@ -97,6 +98,7 @@ export default function MeuResultado() {
     <>
       <div className="cabecalho"><div><div className="migalha">Visão do colaborador</div><h1>Meu resultado</h1></div></div>
       <div className="card"><p>Seu resultado aparece aqui quando o RH liberar a devolutiva da rodada.</p></div>
+      {eu && <HistoricoRespostas pessoaId={eu.id} />}
     </>
   )
   const iFinal = faixas.findIndex((f) => f.nome === atual?.faixa_nome)
@@ -264,6 +266,7 @@ export default function MeuResultado() {
           })}
         </section>
       )}
+      {eu && <HistoricoRespostas pessoaId={eu.id} />}
     </>
   )
 }

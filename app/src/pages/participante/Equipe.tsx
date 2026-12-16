@@ -4,6 +4,7 @@ import { supabase, PESSOA_COLS, type Pessoa, type Grupo, type StatusAvaliacao, t
 import { useAuth } from '../../lib/auth'
 import { STATUS, iniciais, umAceite } from '../../lib/format'
 import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
+import HistoricoRespostas from '../../components/HistoricoRespostas'
 
 interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: string; avaliador_id: string; rodada: { id: string; nome: string; tipo: TipoRodada; status: string }; aceite: { aceito_em: string } | { aceito_em: string }[] | null }
 interface Res { pessoa_id: string; nota_final: number | null; faixa_nome: string | null; rodada: { nome: string } }
@@ -17,6 +18,7 @@ export default function Equipe() {
   const [res, setRes] = useState<Res[]>([])
   const [perfis, setPerfis] = useState<Record<number, string>>({})
   const [ver, setVer] = useState<{ rodada: string; pessoa: string; nome: string } | null>(null)
+  const [hist, setHist] = useState<{ id: string; nome: string } | null>(null)
 
   useEffect(() => {
     if (!eu) return
@@ -72,6 +74,7 @@ export default function Equipe() {
               </dl>
               <Link className="botao acao-equipe" to={`/gestor/diario?pessoa=${p.id}`}>Diário de bordo</Link>
               <Link className="botao acao-equipe" to={`/pdi?pessoa=${p.id}`}>PDI</Link>
+              <button className="acao-equipe" onClick={() => setHist({ id: p.id, nome: p.nome })}>Histórico de avaliações</button>
               {[...new Map(avs.filter((a) => a.avaliado_id === p.id).map((a) => [a.rodada.id, a.rodada])).values()].map((ro) => (
                 <button key={ro.id} className="acao-equipe" onClick={() => setVer({ rodada: ro.id, pessoa: p.id, nome: p.nome })}>Quem avalia · {ro.nome}</button>
               ))}
@@ -82,6 +85,15 @@ export default function Equipe() {
           )
         })}
       </div>
+      {hist && (
+        <div className="gaveta-fundo" onClick={() => setHist(null)}>
+          <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Histórico de ${hist.nome}`} onClick={(e) => e.stopPropagation()}>
+            <div className="linha entre"><h2>Histórico de {hist.nome}</h2><button className="pequeno" onClick={() => setHist(null)}>Fechar</button></div>
+            <HistoricoRespostas pessoaId={hist.id} titulo="Rodadas anteriores" />
+            <p className="muted">Se não aparecer nada, a pessoa não tem rodadas anteriores importadas.</p>
+          </aside>
+        </div>
+      )}
       {ver && <AvaliacoesPessoa rodadaId={ver.rodada} pessoaId={ver.pessoa} nome={ver.nome} podeAgir={false} onFechar={() => setVer(null)} />}
     </>
   )
