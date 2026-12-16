@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { supabase, nomesPorId } from '../../lib/supabase'
+import { supabase, nomesPorId, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { data as dataBr } from '../../lib/format'
 import { LIMITE_TEXTO, mensagemErro } from '../../lib/validacao'
@@ -19,15 +19,19 @@ export const TIPOS: Record<string, [string, string]> = {
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 export const SELECT_DIARIO = 'id, pessoa_id, autor_id, data, titulo, descricao, tipo, competencia_id, compartilhado, comentarios:diario_comentarios(id, texto, criado_em, autor:pessoas(nome)), usos:diario_usos(avaliacao_id)'
 
-export default function Diario() {
+// equipe: visão do gestor. Ele escolhe a pessoa da equipe e registra a evidência no diário dela.
+export default function Diario({ equipe = false }: { equipe?: boolean }) {
   const { eu } = useAuth()
-  const [params] = useSearchParams()
-  const pessoaParam = params.get('pessoa')
-  const alvo = pessoaParam ?? eu?.id ?? null
-  const proprio = !pessoaParam || pessoaParam === eu?.id
+  const [params, setParams] = useSearchParams()
+  const [time, setTime] = useState<Pessoa[] | null>(equipe ? null : [])
+  const [contagem, setContagem] = useState<Record<string, number>>({})
+  const pessoaParam = params.get('pessoa') ?? (equipe ? time?.[0]?.id ?? null : null)
+  const alvo = equipe ? pessoaParam : pessoaParam ?? eu?.id ?? null
+  const proprio = !equipe && (!pessoaParam || pessoaParam === eu?.id)
   const [regs, setRegs] = useState<Registro[]>([])
   const [comps, setComps] = useState<{ id: number; nome: string }[]>([])
-  const [nomeAlvo, setNomeAlvo] = useState('')
+  const [nomeBusca, setNomeAlvo] = useState('')
+  const nomeAlvo = (equipe ? time?.find((p) => p.id === alvo)?.nome : null) ?? nomeBusca
   const [autores, setAutores] = useState<Record<string, string>>({})
   const [fTipo, setFTipo] = useState('')
   const [fComp, setFComp] = useState('')
@@ -44,10 +48,27 @@ export default function Diario() {
     setRegs(l)
     setAutores(await nomesPorId(l.filter((r) => r.autor_id !== r.pessoa_id).map((r) => r.autor_id)))
   }
+  // Equipe do gestor e quantos registros ele já fez para cada pessoa no ano
+  async function carregarTime() {
+    if (!eu || !equipe) return
+    const { data } = await supabase.from('pessoas').select(PESSOA_COLS).eq('gestor_id', eu.id).eq('ativo', true).order('nome')
+    const t = (data as Pessoa[]) ?? []
+    setTime(t)
+    if (!t.length) return
+    const { data: r } = await supabase.from('diario_registros').select('pessoa_id').eq('autor_id', eu.id)
+      .in('pessoa_id', t.map((x) => x.id)).gte('data', `${new Date().getFullYear()}-01-01`)
+    const c: Record<string, number> = {}
+    ;((r as { pessoa_id: string }[]) ?? []).forEach((x) => { c[x.pessoa_id] = (c[x.pessoa_id] ?? 0) + 1 })
+    setContagem(c)
+  }
+  useEffect(() => { carregarTime() }, [eu?.id, equipe])
+  const escolher = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set('pessoa', id); return n })
+
   useEffect(() => {
     carregar()
     supabase.from('competencias').select('id, nome').order('ordem').then(({ data }) => setComps((data as { id: number; nome: string }[]) ?? []))
     if (pessoaParam) supabase.from('pessoas').select('nome').eq('id', pessoaParam).maybeSingle().then(({ data }) => setNomeAlvo((data as { nome: string } | null)?.nome ?? ''))
+    setEditando(null); setTipo(proprio ? 'entrega' : 'reconhecimento')
   }, [alvo])
 
   const ano = new Date().getFullYear()
@@ -78,7 +99,7 @@ export default function Diario() {
       : await supabase.from('diario_registros').insert({ ...dados, pessoa_id: alvo, autor_id: eu!.id })
     if (error) return setMsg({ t: mensagemErro(error), c: 'erro' })
     setMsg({ t: editando ? 'Registro atualizado.' : proprio ? 'Registro salvo no seu diário de bordo.' : `Registro salvo no diário de ${nomeAlvo.split(' ')[0]}. Ela(e) já consegue ver.`, c: 'ok' })
-    limpar(form); carregar()
+    limpar(form); carregar(); carregarTime()
   }
   async function apagar(r: Registro) {
     if (r.usos.length) return setMsg({ t: 'Esse registro já foi usado como evidência numa avaliação e não pode ser apagado.', c: 'erro' })
@@ -95,8 +116,23 @@ export default function Diario() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">{proprio ? "Visão do colaborador" : "Visão do gestor"}</div><h1>{proprio ? 'Diário de bordo' : `Diário de bordo de ${nomeAlvo}`}</h1></div>
+        <div><div className="migalha">{proprio ? "Visão do colaborador" : "Visão do gestor"}</div><h1>{proprio ? 'Diário de bordo' : equipe ? 'Diário de bordo da equipe' : `Diário de bordo de ${nomeAlvo}`}</h1></div>
       </div>
+      {equipe && time !== null && time.length === 0 && <div className="card"><p className="muted">Você não tem pessoas na equipe ativas no cadastro. Se isso estiver errado, fale com o time de Gente e Gestão.</p></div>}
+      {equipe && !!time?.length && (
+        <section className="card">
+          <h2>Escolha a pessoa</h2>
+          <div className="pdi-equipe">
+            {time.map((p) => (
+              <button key={p.id} type="button" className={`pdi-pessoa${alvo === p.id ? ' sel' : ''}`} aria-pressed={alvo === p.id} onClick={() => escolher(p.id)}>
+                <strong>{p.nome}</strong>
+                <span className="muted">{contagem[p.id] ? `${contagem[p.id]} ${contagem[p.id] === 1 ? 'registro seu' : 'registros seus'} em ${new Date().getFullYear()}` : `Nenhum registro seu em ${new Date().getFullYear()}`}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {alvo && <>
       <p className="muted" style={{ maxWidth: 900 }}>
         {proprio
           ? 'Registre suas entregas e contribuições ao longo do ano e use como fatos e dados na sua autoavaliação. Seus registros são só seus: seu gestor não vê. Os registros que o seu gestor fizer para você também aparecem aqui.'
@@ -152,6 +188,7 @@ export default function Diario() {
           ))}
         </section>
       </div>
+      </>}
     </>
   )
 }

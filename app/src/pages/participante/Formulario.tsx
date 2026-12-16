@@ -196,7 +196,10 @@ export default function Formulario() {
 
   const visaoRh = ehRh && av.avaliador_id !== eu?.id && av.avaliado_id !== eu?.id
   // Balão do diário de bordo: gestor preenchendo o Ciclo Avaliativo do liderado vê as anotações que fez para ele
-  const mostraBalao = editavel && av.grupo === 'gestor' && av.rodada.tipo === 'avaliativo'
+  // Ciclo Avaliativo: quem está respondendo vê o diário de bordo da pessoa avaliada.
+  // Autoavaliação: o próprio diário (registros da pessoa e do gestor). Gestor: o que ele registrou no diário do liderado.
+  const ehAuto = av.grupo === 'auto'
+  const mostraBalao = editavel && (av.grupo === 'gestor' || ehAuto) && av.rodada.tipo === 'avaliativo'
   const faixaCalc = notaRevisao == null ? null : faixasRev.find((f) => Math.round(notaRevisao * 100) / 100 >= f.minimo && Math.round(notaRevisao * 100) / 100 <= f.maximo)?.nome ?? null
   const inicioDaVisao = visaoGuardada() === 'gestor' ? '/gestor' : '/'
   return (
@@ -360,10 +363,10 @@ export default function Formulario() {
           {balao && (
             <aside className="balao-painel" role="dialog" aria-label="Diário de bordo">
               <div className="linha entre">
-                <strong>Suas anotações sobre {av.avaliado.nome.split(' ')[0]}</strong>
+                <strong>{ehAuto ? 'Seu diário de bordo' : `Suas anotações sobre ${av.avaliado.nome.split(' ')[0]}`}</strong>
                 <button type="button" className="pequeno" onClick={() => setBalao(false)}>Fechar</button>
               </div>
-              <span className="muted">Registros que você fez no diário de bordo dessa pessoa ao longo do ano. Use como fatos e dados nas evidências.</span>
+              <span className="muted">{ehAuto ? 'O que você e seu gestor registraram no seu diário ao longo do ano. Use como fatos e dados nas evidências.' : 'Registros que você fez no diário de bordo dessa pessoa ao longo do ano. Use como fatos e dados nas evidências.'}</span>
               {diario.length === 0 && <p className="muted">Nenhum registro ainda.</p>}
               {diario.map((d) => (
                 <div key={d.id} className="item">
@@ -372,7 +375,7 @@ export default function Formulario() {
                   {d.descricao && <div className="muted" style={{ whiteSpace: 'pre-line' }}>{d.descricao}</div>}
                 </div>
               ))}
-              <Link className="botao pequeno" to={`/diario?pessoa=${av.avaliado_id}`} target="_blank">+ Novo registro (abre em outra aba)</Link>
+              <Link className="botao pequeno" to={ehAuto ? '/diario' : `/gestor/diario?pessoa=${av.avaliado_id}`} target="_blank">+ Novo registro (abre em outra aba)</Link>
             </aside>
           )}
         </>

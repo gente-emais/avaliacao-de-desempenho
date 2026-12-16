@@ -57,6 +57,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route element={<Protegido><Layout /></Protegido>}>
             <Route index element={<Inicio visao="colaborador" />} />
             <Route path="gestor" element={<Protegido gestor><Inicio visao="gestor" /></Protegido>} />
+            <Route path="gestor/diario" element={<Protegido gestor><Diario key="equipe" equipe /></Protegido>} />
             <Route path="autoavaliacao" element={<Navigate to="/?aba=avaliativo" replace />} />
             <Route path="diario" element={<Diario />} />
             <Route path="equipe" element={<Equipe />} />

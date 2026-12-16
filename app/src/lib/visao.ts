@@ -28,7 +28,7 @@ export function guardarVisao(v: Visao | null) {
 // ficam na visão em que a pessoa já estava.
 export function visaoDoCaminho(pathname: string, search: string): Visao | null {
   if (pathname.startsWith('/rh')) return 'rh'
-  if (pathname === '/gestor' || pathname.startsWith('/equipe')) return 'gestor'
+  if (pathname === '/gestor' || pathname.startsWith('/gestor/') || pathname.startsWith('/equipe')) return 'gestor'
   if (pathname === '/' || pathname === '/resultado') return 'colaborador'
   if (pathname === '/diario') return new URLSearchParams(search).get('pessoa') ? 'gestor' : 'colaborador'
   if (pathname === '/pdi' && new URLSearchParams(search).get('pessoa')) return 'gestor'

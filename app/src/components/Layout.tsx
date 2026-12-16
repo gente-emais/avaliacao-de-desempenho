@@ -58,6 +58,7 @@ export default function Layout() {
               <span className="nav-titulo">Minha equipe</span>
               <NavLink to="/gestor" end>Tarefas da equipe</NavLink>
               <NavLink to="/equipe">Pessoas da equipe</NavLink>
+              <NavLink to="/gestor/diario">Diário da equipe</NavLink>
               <NavLink to="/pdi">PDI da equipe</NavLink>
               <NavLink to="/one-a-one">One a One</NavLink>
             </nav>
