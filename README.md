@@ -12,7 +12,7 @@ Cobre Contratação de Desempenho, Ciclo Avaliativo, Ciclo de Feedback, PDI e On
 | `supabase/seed/` | Gerador da biblioteca de perguntas (edite aqui, não no SQL) |
 | `supabase/tests/` | Teste de ponta a ponta com dados fictícios (Postgres local) |
 | `n8n/` | Como configurar os e-mails |
-| `docs/` | Regras e decisões |
+| `docs/` | Regras e decisões; `docs/backup.md` explica o backup semanal do banco |
 
 ## Como colocar no ar
 
