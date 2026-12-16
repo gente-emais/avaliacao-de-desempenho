@@ -88,7 +88,7 @@ export default function Acompanhamento() {
     const { error } = await supabase.from('notificacoes').upsert(quem.map((id) => ({
       tipo: 'lembrete_manual', destinatario_id: id, rodada_id: rodadaId, chave: `lembrete_manual:${rodadaId}:${id}:${hoje}`, payload: {},
     })), { onConflict: 'chave', ignoreDuplicates: true })
-    setMsg(error ? error.message : `${quem.length} lembrete(s) na fila de envio.`)
+    setMsg(error ? error.message : `${quem.length} lembrete(s) na fila. Saem no próximo envio, às 8h, se os avisos estiverem ligados (Configuração > Avisos).`)
   }
 
   function exportar() {

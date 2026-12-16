@@ -57,7 +57,7 @@ export default function AvaliacoesPessoa({ rodadaId, pessoaId, podeAgir, onFecha
       tipo: 'lembrete_manual', destinatario_id: a.avaliador_id, rodada_id: rodadaId,
       chave: `lembrete_manual:${rodadaId}:${a.avaliador_id}:${hoje}`, payload: { avaliacao: a.id },
     }], { onConflict: 'chave', ignoreDuplicates: true })
-    setMsg(error ? { t: error.message, c: 'erro' } : { t: `Lembrete na fila para ${a.avaliador?.nome}.`, c: 'ok' })
+    setMsg(error ? { t: error.message, c: 'erro' } : { t: `Lembrete na fila para ${a.avaliador?.nome}. Sai no próximo envio, às 8h, se os avisos estiverem ligados.`, c: 'ok' })
   }
   async function trocar(a: Av, novo: string) {
     try { await rpc('trocar_avaliador', { p_avaliacao: a.id, p_novo: novo }); setMsg({ t: 'Quem preenche foi trocado.', c: 'ok' }); setTrocando(null); carregar(); onMudou?.() }

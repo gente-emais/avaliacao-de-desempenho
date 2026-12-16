@@ -1,0 +1,250 @@
+{
+  "name": "AVD · Avisos das rodadas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Todo dia às 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Rodar agora (teste)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ivonwgbulavkhzapytkh.supabase.co/functions/v1/avisos-do-dia",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { acao: 'buscar' } }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "Busca os avisos do dia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Chave EMAIS Desempenho"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "avisos",
+        "options": {}
+      },
+      "name": "Um item por aviso",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 20,
+        "options": {}
+      },
+      "name": "Lotes de 20",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "joliveira@emais.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.corpo_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Envia o aviso",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        200
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "Email_Jana_Treinamentos"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ivonwgbulavkhzapytkh.supabase.co/functions/v1/avisos-do-dia",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { acao: 'registrar', id: $('Lotes de 20').item.json.id, ok: !$json.error, erro: $json.error ? String($json.error.message || $json.error) : null } }}",
+        "options": {}
+      },
+      "name": "Registra o envio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Chave EMAIS Desempenho"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 60,
+        "unit": "seconds"
+      },
+      "name": "Pausa de 1 minuto",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        200
+      ],
+      "webhookId": "avd-avisos-pausa"
+    }
+  ],
+  "connections": {
+    "Todo dia às 8h": {
+      "main": [
+        [
+          {
+            "node": "Busca os avisos do dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rodar agora (teste)": {
+      "main": [
+        [
+          {
+            "node": "Busca os avisos do dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Busca os avisos do dia": {
+      "main": [
+        [
+          {
+            "node": "Um item por aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Um item por aviso": {
+      "main": [
+        [
+          {
+            "node": "Lotes de 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lotes de 20": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Envia o aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envia o aviso": {
+      "main": [
+        [
+          {
+            "node": "Registra o envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registra o envio": {
+      "main": [
+        [
+          {
+            "node": "Pausa de 1 minuto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pausa de 1 minuto": {
+      "main": [
+        [
+          {
+            "node": "Lotes de 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true
+  }
+}

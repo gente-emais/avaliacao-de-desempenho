@@ -25,22 +25,31 @@ O código é gerado no Supabase (função `enviar-codigo`); o n8n só entrega o 
 Enquanto a URL não estiver gravada, a tela mostra "O envio do código ainda não foi ativado".
 O sistema registra cada envio na tabela `notificacoes` (tipo `codigo_acesso`), e cada CPF pode pedir um código por minuto.
 
-## 2. Avisos e lembretes das rodadas (próxima etapa)
+## 2. Avisos e lembretes das rodadas (fluxo `fluxo_avisos_das_rodadas.json`)
 
-O n8n roda todo dia às 8h, consulta o Supabase e envia:
+Roda **todo dia às 8h** (horário de Brasília) e gasta **1 execução por dia** no n8n.
 
-| Gatilho | Quem recebe |
-| --- | --- |
-| Abertura de etapa | Participantes com login e gestores |
-| 7 e 2 dias antes do fim da etapa | Quem tem pendência |
-| Prazo vencido | Quem tem pendência e o gestor |
-| Operacional Obras com pendência | Só o gestor |
-| Contratação sem aceite | Colaborador |
-| Feedback registrado | Colaborador |
-| Combinado de One a One vencendo | Responsável |
-| Resultado liberado | Colaborador e gestor |
-| Resumo semanal | RH |
+1. Importe `fluxo_avisos_das_rodadas.json`.
+2. Nos nós **Busca os avisos do dia** e **Registra o envio**, escolha a credencial **Chave EMAIS Desempenho** (a mesma do código de acesso).
+3. No nó **Envia o aviso**, escolha a conta de e-mail (SMTP) e confira o remetente.
+4. Ative o fluxo. Para testar na hora, use **Rodar agora (teste)**.
 
-Lembretes pedidos pela tela de Acompanhamento entram na tabela `notificacoes` com status `pendente`;
-o fluxo lê essa fila, envia e marca `enviado`. Para pessoas com acesso assistido, o aviso vai ao gestor.
-Os fluxos exportados ficam nesta pasta quando forem criados.
+O que acontece em cada execução:
+- A função `avisos-do-dia` (Supabase) monta os avisos do dia sem repetir o que já saiu e devolve a fila pronta.
+- O n8n envia em lotes de 20, com 1 minuto de pausa entre os lotes (o Outlook limita envios em rajada).
+- Cada envio volta para o sistema como enviado ou com erro (tabela `notificacoes`), e o RH vê o histórico em **Configuração > Avisos**.
+
+| Aviso | Quando | Quem recebe |
+| --- | --- | --- |
+| Etapa aberta | Na manhã seguinte à abertura da etapa (enquanto estiver no prazo) | Quem tem tarefa na etapa |
+| Prazo chegando | 7 e 2 dias antes do fim da etapa | Quem ainda tem pendência |
+| Prazo vencido | 1 e 8 dias depois do fim da etapa | Quem ainda tem pendência |
+| Prazo vencido (gestor) | 1 e 8 dias depois do fim da etapa | Gestor, com a lista da equipe pendente |
+| Lembrete do RH | Na manhã seguinte ao clique em *Enviar lembrete* (Acompanhamento) | Pessoa escolhida |
+
+Regras:
+- Os avisos **começam desligados**. O RH liga em **Configuração > Avisos**. Com um **e-mail de teste** preenchido,
+  todos os avisos vão só para ele, com uma faixa dizendo para quem iriam.
+- No Operacional Obras (acesso assistido) não há tarefa da pessoa: a avaliação e o aceite são do gestor, e o aviso vai para ele.
+- Pessoa sem e-mail real no cadastro: o aviso fica registrado como *ignorado*.
+- O fluxo não guarda no n8n o conteúdo dos envios que deram certo (só os erros), para não espalhar dados das avaliações.
