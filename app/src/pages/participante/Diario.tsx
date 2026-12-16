@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, nomesPorId, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import { data as dataBr } from '../../lib/format'
+import { data as dataBr, primeiroNome } from '../../lib/format'
 import { LIMITE_TEXTO, mensagemErro } from '../../lib/validacao'
 
 // Diário de bordo: o colaborador registra entregas e contribuições só para ele (o gestor não vê).
@@ -98,7 +98,7 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
       ? await supabase.from('diario_registros').update({ ...dados, atualizado_em: new Date().toISOString() }).eq('id', editando.id)
       : await supabase.from('diario_registros').insert({ ...dados, pessoa_id: alvo, autor_id: eu!.id })
     if (error) return setMsg({ t: mensagemErro(error), c: 'erro' })
-    setMsg({ t: editando ? 'Registro atualizado.' : proprio ? 'Registro salvo no seu diário de bordo.' : `Registro salvo no diário de ${nomeAlvo.split(' ')[0]}. Ela(e) já consegue ver.`, c: 'ok' })
+    setMsg({ t: editando ? 'Registro atualizado.' : proprio ? 'Registro salvo no seu diário de bordo.' : `Registro salvo no diário de ${primeiroNome(nomeAlvo)}. Ela(e) já consegue ver.`, c: 'ok' })
     limpar(form); carregar(); carregarTime()
   }
   async function apagar(r: Registro) {
@@ -136,7 +136,7 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
       <p className="muted" style={{ maxWidth: 900 }}>
         {proprio
           ? 'Registre suas entregas e contribuições ao longo do ano e use como fatos e dados na sua autoavaliação. Seus registros são só seus: seu gestor não vê. Os registros que o seu gestor fizer para você também aparecem aqui.'
-          : `Aqui ficam as anotações que você faz sobre ${nomeAlvo.split(' ')[0] || 'a pessoa'} ao longo do ano, como reconhecimentos e pontos de melhoria. A pessoa vê o que você registra. Os registros que ela faz no próprio diário são privados.`}
+          : `Aqui ficam as anotações que você faz sobre ${primeiroNome(nomeAlvo) || 'a pessoa'} ao longo do ano, como reconhecimentos e pontos de melhoria. A pessoa vê o que você registra. Os registros que ela faz no próprio diário são privados.`}
       </p>
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
 
@@ -150,7 +150,7 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
       <div className="diario">
         {(
           <form className="card" onSubmit={salvar} key={editando?.id ?? 'novo'}>
-            <h2>{editando ? 'Editar registro' : proprio ? 'Novo registro' : `Novo registro para ${nomeAlvo.split(' ')[0] || 'a pessoa'}`}</h2>
+            <h2>{editando ? 'Editar registro' : proprio ? 'Novo registro' : `Novo registro para ${primeiroNome(nomeAlvo) || 'a pessoa'}`}</h2>
             <span className="muted">{proprio ? `No seu diário · ${eu?.nome ?? ''}` : `Registrado por você (${eu?.nome ?? ''}) no diário de ${nomeAlvo}`}</span>
             <label className="campo">O que aconteceu<input name="titulo" maxLength={LIMITE_TEXTO} defaultValue={editando?.titulo} placeholder={proprio ? 'Ex.: Reduzi o retrabalho no controle de medições' : 'Ex.: Conduziu muito bem a entrega do loteamento X'} required /></label>
             <label className="campo">Conte com fatos e dados<textarea maxLength={LIMITE_TEXTO} name="descricao" rows={4} defaultValue={editando?.descricao ?? ''} placeholder={proprio ? 'O que você fez, o resultado e como dá para comprovar' : 'O que você observou, o impacto e o que espera daqui para frente'} /></label>
@@ -163,7 +163,7 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
             <div className="grade" style={{ ['--min' as string]: '160px' }}>
               <label className="campo">Data<input name="data" type="date" defaultValue={editando?.data ?? new Date().toISOString().slice(0, 10)} /></label>
             </div>
-            <span className="muted">{proprio ? 'Só você vê este registro.' : `Este registro fica visível para ${nomeAlvo.split(' ')[0] || 'a pessoa'}.`}</span>
+            <span className="muted">{proprio ? 'Só você vê este registro.' : `Este registro fica visível para ${primeiroNome(nomeAlvo) || 'a pessoa'}.`}</span>
             <div className="linha">
               <button className="primario">{editando ? 'Salvar alterações' : 'Salvar registro'}</button>
               {editando && <button type="button" onClick={() => limpar()}>Cancelar</button>}

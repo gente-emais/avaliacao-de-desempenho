@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, rpc, type Grupo, type StatusAvaliacao, type TipoRodada } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import { GRUPO, STATUS, dataHora, umAceite, data as dataBr } from '../../lib/format'
+import { GRUPO, STATUS, dataHora, umAceite, data as dataBr, primeiroNome } from '../../lib/format'
 import { SELECT_DIARIO, TIPOS, type Registro } from './Diario'
 import { LIMITE_TEXTO } from '../../lib/validacao'
 import { visaoGuardada } from '../../lib/visao'
@@ -291,7 +291,7 @@ export default function Formulario() {
                   return diarioAberto === p.id ? (
                     <div className="diario-lista">
                       <div className="linha entre">
-                        <strong style={{ fontSize: 13 }}>Diário de bordo{av.grupo === 'gestor' ? ` de ${av.avaliado.nome.split(' ')[0]}` : ''}</strong>
+                        <strong style={{ fontSize: 13 }}>Diário de bordo{av.grupo === 'gestor' ? ` de ${primeiroNome(av.avaliado.nome)}` : ''}</strong>
                         <div className="linha">
                           {daComp.length > 0 && <button type="button" className="pequeno" onClick={() => setDiarioTodas(!diarioTodas)}>{diarioTodas ? 'Só desta competência' : 'Ver todos'}</button>}
                           <button type="button" className="pequeno" onClick={() => setDiarioAberto(null)}>Fechar</button>
@@ -363,7 +363,7 @@ export default function Formulario() {
           {balao && (
             <aside className="balao-painel" role="dialog" aria-label="Diário de bordo">
               <div className="linha entre">
-                <strong>{ehAuto ? 'Seu diário de bordo' : `Suas anotações sobre ${av.avaliado.nome.split(' ')[0]}`}</strong>
+                <strong>{ehAuto ? 'Seu diário de bordo' : `Suas anotações sobre ${primeiroNome(av.avaliado.nome)}`}</strong>
                 <button type="button" className="pequeno" onClick={() => setBalao(false)}>Fechar</button>
               </div>
               <span className="muted">{ehAuto ? 'O que você e seu gestor registraram no seu diário ao longo do ano. Use como fatos e dados nas evidências.' : 'Registros que você fez no diário de bordo dessa pessoa ao longo do ano. Use como fatos e dados nas evidências.'}</span>
