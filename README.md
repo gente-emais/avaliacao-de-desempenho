@@ -18,10 +18,10 @@ Cobre Contratação de Desempenho, Ciclo Avaliativo, Ciclo de Feedback, PDI e On
 
 1. **Permissões:** rode `supabase/manual/01_permissoes.sql` no SQL Editor do Supabase.
 2. **Código de acesso:** importe o fluxo do n8n e grave a URL dele no Supabase (ver `n8n/README.md`).
-3. **Site:** publique a pasta `app/` (ex.: Vercel ou Netlify ligados a este repositório)
-   - Diretório raiz: `app` · Comando: `npm run build` · Saída: `dist`
-   - Variáveis: `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (Supabase > Project Settings > API)
-   - Configure o redirecionamento de rotas para `index.html` (SPA)
+3. **Site:** publicado na **Vercel** (projeto `avd-emais`, time AVD Emais), ligado a este repositório.
+   Cada push no `main` publica sozinho. Endereço: https://avd-emais.vercel.app
+   - Diretório raiz: `app` · Comando: `npm run build` · Saída: `dist` · Rotas da SPA em `app/vercel.json`
+   - Variáveis na Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` e `VITE_BASE=/`
 4. **Supabase > Authentication > URL Configuration:** coloque o endereço do site em *Site URL*.
 5. **Primeiro administrador:** abra `https://SEU-SITE/configurar` e crie o seu login de RH (só funciona uma vez).
 6. **Pessoas:** em *Base de colaboradores*, baixe a planilha modelo, suba a base, confira e grave.
