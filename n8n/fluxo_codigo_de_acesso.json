@@ -1,0 +1,94 @@
+{
+  "name": "EMAIS Desempenho · Código de acesso",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "emais-desempenho-codigo",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Recebe pedido do sistema",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "emais-desempenho-codigo",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Chave EMAIS Desempenho"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "TROQUE-PELO-REMETENTE@emais.com",
+        "toEmail": "={{ $json.body.email }}",
+        "subject": "Seu código de acesso ao EMAIS Desempenho",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1d2f2c;max-width:520px\"><p>Olá, {{ $json.body.nome }}.</p><p>Recebemos um pedido de acesso ao <b>EMAIS Desempenho</b>. Use o código abaixo na tela de primeiro acesso para criar ou trocar a sua senha:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px;color:#006666;background:#eef6f5;border-radius:8px;padding:14px 18px;text-align:center;margin:18px 0\">{{ $json.body.codigo }}</p><p>O código vale por pouco tempo e só pode ser usado uma vez. Se vencer, peça outro na mesma tela.</p><p>Depois de criar a senha, você entra sempre com o seu <b>CPF</b> e essa senha.</p><p style=\"color:#5b6b68;font-size:13px\">Se você não pediu esse código, ignore este e-mail. Ninguém consegue entrar sem ele.</p><p>Time de Gente e Gestão</p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Envia e-mail com o código",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "TROQUE pela conta de e-mail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {}
+      },
+      "name": "Responde ao sistema",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Recebe pedido do sistema": {
+      "main": [
+        [
+          {
+            "node": "Envia e-mail com o código",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envia e-mail com o código": {
+      "main": [
+        [
+          {
+            "node": "Responde ao sistema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

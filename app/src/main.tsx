@@ -2,10 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './styles.css'
-import { AuthProvider, useAuth } from './lib/auth'
+import { AuthProvider, senhaPendente, useAuth } from './lib/auth'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import DefinirSenha from './pages/DefinirSenha'
+import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import PrimeiroAdmin from './pages/PrimeiroAdmin'
 import Inicio from './pages/participante/Inicio'
 import Equipe from './pages/participante/Equipe'
@@ -25,6 +26,8 @@ function Protegido({ rh, children }: { rh?: boolean; children: React.ReactNode }
   const { carregando, sessao, eu, ehRh } = useAuth()
   if (carregando) return <div className="login"><div className="card">Carregando…</div></div>
   if (!sessao) return <Navigate to="/login" replace />
+  // Entrou pelo código e ainda não criou a senha: termina isso antes de usar o sistema.
+  if (senhaPendente()) return <Navigate to="/definir-senha" replace />
   if (!eu) return (
     <div className="login"><div className="card">
       <h2>Acesso sem cadastro</h2>
@@ -41,6 +44,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
           <Route path="/definir-senha" element={<DefinirSenha />} />
           <Route path="/configurar" element={<PrimeiroAdmin />} />
           <Route element={<Protegido><Layout /></Protegido>}>

@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ehAdmin: eu?.papel === 'admin_rh',
     temEquipe,
     temAutoavaliacao: temAuto,
-    sair: async () => { await supabase.auth.signOut() },
+    sair: async () => { marcarSenhaPendente(false); await supabase.auth.signOut() },
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }
@@ -97,17 +97,45 @@ export async function entrarComCpf(cpf: string, senha: string) {
   const email = `${digitos}@${DOMINIO_LOGIN}`
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
   if (error) throw new Error(/rate|many/i.test(error.message) ? 'Muitas tentativas. Aguarde alguns minutos.' : 'CPF ou senha incorretos.')
+  marcarSenhaPendente(false) // entrou com senha: não há senha pendente neste navegador
 }
 
-// Link de primeiro acesso / troca de senha, enviado ao e-mail do cadastro (via n8n).
-export async function pedirLinkDeSenha(cpf: string) {
-  const { error } = await supabase.functions.invoke('enviar-acesso', {
-    body: { cpf, redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}definir-senha` },
-  })
+// Primeiro acesso / troca de senha por código (mesmo padrão do Portal de Treinamentos).
+// O código é gerado no Supabase e enviado ao e-mail do cadastro pelo n8n.
+export async function pedirCodigo(cpf: string) {
+  const digitos = cpf.replace(/\D/g, '')
+  if (digitos.length !== 11) throw new Error('Digite os 11 números do CPF.')
+  const { error } = await supabase.functions.invoke('enviar-codigo', { body: { cpf: digitos } })
   if (error) {
-    const st = (error as { context?: { status?: number } }).context?.status
-    throw new Error(st === 503
-      ? 'O envio de e-mail ainda não foi ativado. Procure o time de Gente e Gestão.'
-      : 'Não foi possível enviar o link agora. Procure o time de Gente e Gestão.')
+    let msg = 'Não foi possível enviar o código agora. Tente de novo em instantes.'
+    try {
+      const corpo = await (error as { context?: Response }).context?.json()
+      if (corpo?.erro) msg = corpo.erro
+    } catch { /* mantém a mensagem padrão */ }
+    throw new Error(msg)
   }
+}
+
+// Confere o código. Se estiver certo, a pessoa entra e vai direto para a tela de criar a senha.
+export async function confirmarCodigo(cpf: string, codigo: string) {
+  const email = `${cpf.replace(/\D/g, '')}@${DOMINIO_LOGIN}`
+  const { error } = await supabase.auth.verifyOtp({ email, token: codigo.trim(), type: 'email' })
+  if (error) {
+    throw new Error(/expired|invalid/i.test(error.message)
+      ? 'Código inválido ou vencido. Confira os números ou peça um novo código.'
+      : /rate|many/i.test(error.message) ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Não foi possível conferir o código agora.')
+  }
+  marcarSenhaPendente(true)
+}
+
+// Enquanto a pessoa não cria a senha depois do código, o sistema a mantém na tela de senha.
+const CHAVE_SENHA_PENDENTE = 'emais-desempenho:senha-pendente'
+export function marcarSenhaPendente(pendente: boolean) {
+  try {
+    if (pendente) localStorage.setItem(CHAVE_SENHA_PENDENTE, '1')
+    else localStorage.removeItem(CHAVE_SENHA_PENDENTE)
+  } catch { /* navegador sem armazenamento */ }
+}
+export function senhaPendente() {
+  try { return localStorage.getItem(CHAVE_SENHA_PENDENTE) === '1' } catch { return false }
 }

@@ -116,18 +116,8 @@ export default function Pessoas() {
     const { data, error } = await supabase.functions.invoke('provisionar-acessos', { body: {} })
     if (error) return setMsg({ t: 'Não foi possível criar os logins agora.', c: 'erro' })
     const r = data as { criados: number; falhas: number }
-    setMsg({ t: `${r.criados} logins criados${r.falhas ? `, ${r.falhas} com falha` : ''}. Agora envie o link de primeiro acesso.`, c: 'ok' })
+    setMsg({ t: `${r.criados} logins criados${r.falhas ? `, ${r.falhas} com falha` : ''}. Cada pessoa cria a senha em Primeiro acesso, na tela de entrada, com o código que chega no e-mail.`, c: 'ok' })
     carregarBase()
-  }
-
-  async function enviarAcesso(ids: string[]) {
-    const { data, error } = await supabase.functions.invoke('enviar-acesso', { body: { pessoa_ids: ids, redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}definir-senha` } })
-    if (error) {
-      let t = 'Não foi possível enviar.'
-      try { const c = await (error as { context?: Response }).context?.json(); if (c?.erro) t = c.erro } catch { /* padrão */ }
-      return setMsg({ t, c: 'erro' })
-    }
-    setMsg({ t: `${(data as { enviados: number }).enviados} link(s) de acesso enviados por e-mail.`, c: 'ok' })
   }
 
   const porId = useMemo(() => new Map(base.map((p) => [p.id, p])), [base])
@@ -283,7 +273,6 @@ export default function Pessoas() {
             <option value="" disabled>Trocar perfil…</option>
             {perfis.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
           </select>
-          <button onClick={() => enviarAcesso([...sel])}>Enviar link de acesso</button>
           <button onClick={() => emMassa('ativo', false)}>Inativar</button>
           <button onClick={() => setSel(new Set())}>Limpar seleção</button>
         </div>
@@ -320,7 +309,6 @@ export default function Pessoas() {
                       <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setEditar(p); window.scrollTo({ top: 0 }) }}>Editar cadastro</button>
                       <button onClick={() => navigate(`/rh/acompanhamento?pessoa=${p.id}`)}>Ver avaliações da rodada</button>
                       <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; verHistorico(p) }}>Ver histórico de resultados</button>
-                      {!p.acesso_assistido && <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; enviarAcesso([p.id]) }}>Enviar link de acesso</button>}
                       {p.ativo && <button onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; inativarUm(p) }}>Inativar</button>}
                     </div>
                   </details>
