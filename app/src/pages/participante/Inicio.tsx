@@ -4,7 +4,7 @@ import AbasMeuEspaco from '../../components/AbasMeuEspaco'
 import MinhasRodadas from './MinhasRodadas'
 import { supabase, rpc, type Grupo, type StatusAvaliacao, type TipoRodada } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import { STATUS, data, dataHora, tituloTarefa, umAceite } from '../../lib/format'
+import { STATUS, data, dataHora, primeiroNome, tituloTarefa, umAceite } from '../../lib/format'
 
 interface Tarefa {
   id: string
@@ -175,7 +175,7 @@ export default function Inicio({ visao = 'colaborador' }: { visao?: 'colaborador
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">{gestor ? 'Visão do gestor' : 'Visão do colaborador'}</div><h1>{gestor ? 'Tarefas da equipe' : `Olá, ${eu?.nome.split(' ')[0]}`}</h1>
+        <div><div className="migalha">{gestor ? 'Visão do gestor' : 'Visão do colaborador'}</div><h1>{gestor ? 'Tarefas da equipe' : `Olá, ${primeiroNome(eu?.nome ?? '')}`}</h1>
           {!aba && !carregando && <span className="muted">{totalPend ? `${totalPend} ${totalPend === 1 ? 'pendência' : 'pendências'} em ${rodadasAbertas} ${rodadasAbertas === 1 ? 'rodada aberta' : 'rodadas abertas'}` : 'Nada pendente agora'}</span>}</div>
         <div className="linha">
           <select value={anoF} onChange={(e) => filtro('ano', e.target.value)} aria-label="Ano">{anosOpcoes.map((a) => <option key={a} value={a}>Ano: {a}</option>)}</select>

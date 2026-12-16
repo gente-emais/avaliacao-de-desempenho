@@ -59,3 +59,6 @@ export function baixarCsv(nome: string, linhas: (string | number | null | undefi
 export function umAceite<T>(a: T | T[] | null | undefined): T | null {
   return Array.isArray(a) ? a[0] ?? null : a ?? null
 }
+
+// Primeiro nome com só a inicial maiúscula (a base vem em CAIXA ALTA): JANAYNA → Janayna
+export const primeiroNome = (nome: string) => { const p = (nome ?? '').trim().split(/\s+/)[0] ?? ''; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '' }

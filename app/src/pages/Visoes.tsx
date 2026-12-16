@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { iniciais } from '../lib/format'
+import { iniciais, primeiroNome } from '../lib/format'
 import { INICIO_VISAO, NOME_VISAO, guardarVisao, opcoesVisao, type Visao } from '../lib/visao'
 
 // Tela intermediária: a pessoa escolhe por qual visão quer entrar. Só aparecem as visões do acesso dela.
@@ -67,7 +67,7 @@ export default function Visoes() {
       </header>
       <main className="visoes">
         <div className="visoes-titulo">
-          <h1>{saudacao}, {eu?.nome.split(' ')[0]}</h1>
+          <h1>{saudacao}, {primeiroNome(eu?.nome ?? '')}</h1>
           <p>Por onde você quer entrar? Dá para trocar depois pela barra do topo, sem sair.</p>
         </div>
         <div className="visoes-opcoes">
