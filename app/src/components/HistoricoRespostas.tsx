@@ -19,7 +19,7 @@ const TITULO_GRUPO: Record<TipoRodada, Record<string, string>> = {
 const ORDEM_GRUPO = ['gestor', 'auto', 'lider', 'par', 'outro']
 const virgula = (n: number) => Number(n).toFixed(2).replace('.', ',')
 
-export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da Mindsight' }: { pessoaId: string; titulo?: string }) {
+export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da Mindsight', rodadaInicial }: { pessoaId: string; titulo?: string; rodadaInicial?: string }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
   const [res, setRes] = useState<Res[]>([])
   const [rodadaSel, setRodadaSel] = useState<string>('')
@@ -43,6 +43,8 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
     ;(linhas ?? []).forEach((l) => m.set(l.rodada.id, l.rodada))
     return [...m.values()].sort((a, b) => b.ano - a.ano || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo])
   }, [linhas])
+  // Abre na rodada escolhida em cima (Meu resultado); a pessoa pode trocar pelas abas
+  useEffect(() => { if (rodadaInicial) setRodadaSel(rodadaInicial) }, [rodadaInicial])
   const atual = rodadas.find((r) => r.id === rodadaSel) ?? rodadas[0]
 
   // Agrupa: quem respondeu (grupo + avaliador) → bloco → perguntas
@@ -65,7 +67,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   const resultado = atual ? res.find((r) => r.rodada_id === atual.id) : undefined
 
   return (
-    <section className="card">
+    <section className="card" id="historico-respostas">
       <h2>{titulo}</h2>
       <div className="seg" role="tablist" aria-label="Rodada">
         {rodadas.map((r) => (

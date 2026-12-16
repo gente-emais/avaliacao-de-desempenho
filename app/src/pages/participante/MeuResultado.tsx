@@ -176,7 +176,7 @@ export default function MeuResultado() {
         </section>
       )}
 
-      {det.length === 0 && <p className="muted">Nesta rodada não há detalhe por competência (resultado trazido do sistema anterior).</p>}
+      {det.length === 0 && <p className="muted">Ciclo trazido do sistema anterior (Mindsight). <a href="#historico-respostas">Veja as respostas desse ciclo logo abaixo</a>: a avaliação do seu gestor e a sua autoavaliação, pergunta por pergunta.</p>}
 
       {blocos.length > 0 && (
         <section className="card">
@@ -266,7 +266,7 @@ export default function MeuResultado() {
           })}
         </section>
       )}
-      {eu && <HistoricoRespostas pessoaId={eu.id} />}
+      {eu && <HistoricoRespostas pessoaId={eu.id} rodadaInicial={sel} />}
     </>
   )
 }
