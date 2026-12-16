@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { data } from '../../lib/format'
+import { LIMITE_TEXTO, hojeLocal, mensagemErro } from '../../lib/validacao'
+import { visaoGuardada } from '../../lib/visao'
 
 interface Combinado { id: string; acao: string; prazo: string; status: 'aberto' | 'concluido' | 'cancelado'; responsavel_id: string; responsavel: { nome: string }; atualizacao: string | null; atualizado_em: string | null }
 interface Encontro {
@@ -30,6 +32,7 @@ export default function OneAOne() {
   const [sel, setSel] = useState<Encontro | null>(null)
   const [privada, setPrivada] = useState('')
   const [novo, setNovo] = useState(false)
+  const [erro, setErro] = useState('')
   const [params] = useSearchParams()
   const anoSel = params.get('ano')
 
@@ -38,7 +41,9 @@ export default function OneAOne() {
     const { data: e } = await supabase.from('encontros')
       .select('*, gestor:pessoas!encontros_gestor_id_fkey(nome), liderado:pessoas!encontros_liderado_id_fkey(nome), combinados:encontro_combinados(id, acao, prazo, status, responsavel_id, atualizacao, atualizado_em, responsavel:pessoas(nome))')
       .order('data', { ascending: false })
-    const lista = (e as unknown as Encontro[]) ?? []
+    // Visão do gestor: encontros com a equipe. Visão do colaborador: encontros com o próprio gestor.
+    const daEquipe = temEquipe && visaoGuardada() === 'gestor'
+    const lista = ((e as unknown as Encontro[]) ?? []).filter((x) => (daEquipe ? x.gestor_id === eu.id : x.liderado_id === eu.id))
     setEncontros(lista)
     setSel((s) => lista.find((x) => x.id === s?.id) ?? lista[0] ?? null)
   }
@@ -52,35 +57,44 @@ export default function OneAOne() {
   }, [sel?.id])
 
   const souGestor = sel?.gestor_id === eu?.id
+  const gestorView = temEquipe && visaoGuardada() === 'gestor'
 
   async function criar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!eu) return
     const f = new FormData(e.currentTarget)
-    const { data: enc } = await supabase.from('encontros').insert({
+    const { data: enc, error } = await supabase.from('encontros').insert({
       gestor_id: eu.id, liderado_id: f.get('liderado'), data: f.get('data'), pauta: f.get('pauta') || null,
     }).select('id').single()
-    setNovo(false); await carregar()
+    if (error) return setErro(mensagemErro(error))
+    setErro(''); setNovo(false); await carregar()
     if (enc) setSel((s) => encontros.find((x) => x.id === enc.id) ?? s)
   }
   async function salvarCampo(campo: 'pauta' | 'anotacoes_compartilhadas' | 'proximo_encontro', valor: string) {
     if (!sel) return
-    await supabase.from('encontros').update({ [campo]: valor || null }).eq('id', sel.id); carregar()
+    if (campo === 'proximo_encontro' && valor && valor < sel.data) return setErro('O próximo encontro não pode ser antes da data deste encontro.')
+    const { error } = await supabase.from('encontros').update({ [campo]: valor || null }).eq('id', sel.id)
+    setErro(error ? mensagemErro(error) : ''); carregar()
   }
   async function salvarPrivada() {
     if (!sel || !eu) return
-    await supabase.from('encontro_notas_privadas').upsert({ encontro_id: sel.id, autor_id: eu.id, texto: privada })
+    const { error } = await supabase.from('encontro_notas_privadas').upsert({ encontro_id: sel.id, autor_id: eu.id, texto: privada })
+    setErro(error ? mensagemErro(error) : '')
   }
   async function novoCombinado(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!sel) return
-    const f = new FormData(e.currentTarget)
-    await supabase.from('encontro_combinados').insert({ encontro_id: sel.id, acao: f.get('acao'), responsavel_id: f.get('resp'), prazo: f.get('prazo') })
-    e.currentTarget.reset(); carregar()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    if (String(f.get('prazo')) < hojeLocal()) return setErro('O prazo do combinado não pode ser uma data que já passou.')
+    const { error } = await supabase.from('encontro_combinados').insert({ encontro_id: sel.id, acao: f.get('acao'), responsavel_id: f.get('resp'), prazo: f.get('prazo') })
+    if (error) return setErro(mensagemErro(error))
+    setErro(''); form.reset(); carregar()
   }
   async function atualizar(c: Combinado, texto: string) {
     if ((c.atualizacao ?? '') === texto) return
-    await supabase.from('encontro_combinados').update({ atualizacao: texto || null, atualizado_em: new Date().toISOString() }).eq('id', c.id); carregar()
+    const { error } = await supabase.from('encontro_combinados').update({ atualizacao: texto || null, atualizado_em: new Date().toISOString() }).eq('id', c.id)
+    setErro(error ? mensagemErro(error) : ''); carregar()
   }
   async function concluir(c: Combinado) {
     await supabase.from('encontro_combinados').update({ status: c.status === 'concluido' ? 'aberto' : 'concluido' }).eq('id', c.id); carregar()
@@ -95,10 +109,11 @@ export default function OneAOne() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>One a One</h1></div>
-        {temEquipe && <button className="primario" onClick={() => setNovo(!novo)}>+ Novo encontro</button>}
+        <div><div className="migalha">{gestorView ? 'Visão do gestor' : 'Visão do colaborador'}</div><h1>{gestorView ? 'One a One com a equipe' : 'One a One'}</h1></div>
+        {gestorView && <button className="primario" onClick={() => setNovo(!novo)}>+ Novo encontro</button>}
       </div>
-      <AbasMeuEspaco />
+      {erro && <div className="aviso erro" role="alert">{erro}</div>}
+      {!gestorView && <AbasMeuEspaco />}
       <ComoFunciona titulo="One a One" explicacao={COMO_ONE} aberto={lista.length === 0} />
       {anosOne.length > 0 && (
         <nav className="anos" aria-label="Ano dos encontros">
@@ -114,7 +129,7 @@ export default function OneAOne() {
             <label className="campo">Liderado<select name="liderado" required>{time.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
             <label className="campo">Data<input type="date" name="data" defaultValue={hoje} required /></label>
           </div>
-          <label className="campo">Pauta<textarea name="pauta" rows={3} placeholder="Um tópico por linha" /></label>
+          <label className="campo">Pauta<textarea maxLength={LIMITE_TEXTO} name="pauta" rows={3} placeholder="Um tópico por linha" /></label>
           <div className="linha"><button className="primario">Criar</button><button type="button" onClick={() => setNovo(false)}>Cancelar</button></div>
         </form>
       )}
@@ -136,19 +151,19 @@ export default function OneAOne() {
               <div className="linha entre">
                 <div><h2>{souGestor ? `Encontro com ${sel.liderado.nome}` : `Encontro com ${sel.gestor.nome}`}</h2><span className="muted">{data(sel.data)}</span></div>
                 {souGestor
-                  ? <label className="campo" style={{ fontWeight: 500 }}>Próximo encontro<input type="date" defaultValue={sel.proximo_encontro ?? ''} onBlur={(e) => salvarCampo('proximo_encontro', e.target.value)} /></label>
+                  ? <label className="campo" style={{ fontWeight: 500 }}>Próximo encontro<input type="date" min={sel.data} defaultValue={sel.proximo_encontro ?? ''} onBlur={(e) => salvarCampo('proximo_encontro', e.target.value)} /></label>
                   : sel.proximo_encontro && <span className="pill neutro">Próximo: {data(sel.proximo_encontro)}</span>}
               </div>
               <label className="campo">Pauta
-                <textarea rows={3} defaultValue={sel.pauta ?? ''} disabled={!souGestor} onBlur={(e) => salvarCampo('pauta', e.target.value)} key={sel.id + 'p'} />
+                <textarea maxLength={LIMITE_TEXTO} rows={3} defaultValue={sel.pauta ?? ''} disabled={!souGestor} onBlur={(e) => salvarCampo('pauta', e.target.value)} key={sel.id + 'p'} />
               </label>
               <div className="grade">
                 <label className="campo">Anotações compartilhadas<small>{souGestor ? 'O liderado vê' : 'Registradas pelo gestor'}</small>
-                  <textarea rows={4} defaultValue={sel.anotacoes_compartilhadas ?? ''} disabled={!souGestor} onBlur={(e) => salvarCampo('anotacoes_compartilhadas', e.target.value)} key={sel.id + 'a'} />
+                  <textarea maxLength={LIMITE_TEXTO} rows={4} defaultValue={sel.anotacoes_compartilhadas ?? ''} disabled={!souGestor} onBlur={(e) => salvarCampo('anotacoes_compartilhadas', e.target.value)} key={sel.id + 'a'} />
                 </label>
                 {souGestor && (
                   <label className="campo">Anotações privadas<small>Só você vê. Nem o RH tem acesso.</small>
-                    <textarea rows={4} value={privada} onChange={(e) => setPrivada(e.target.value)} onBlur={salvarPrivada} style={{ background: '#f8f6fd' }} />
+                    <textarea maxLength={LIMITE_TEXTO} rows={4} value={privada} onChange={(e) => setPrivada(e.target.value)} onBlur={salvarPrivada} style={{ background: '#f8f6fd' }} />
                   </label>
                 )}
               </div>
@@ -166,7 +181,7 @@ export default function OneAOne() {
                           <td><strong>{c.acao}</strong></td><td>{c.responsavel?.nome}</td><td>{data(c.prazo)}</td>
                           <td><span className={`pill ${cls}`}>{txt}</span></td>
                           <td style={{ minWidth: 200 }}>
-                            <textarea rows={2} key={c.id + (c.atualizado_em ?? '')} defaultValue={c.atualizacao ?? ''} placeholder="Como está esse combinado?" aria-label="Andamento" onBlur={(e) => atualizar(c, e.target.value.trim())} />
+                            <textarea maxLength={LIMITE_TEXTO} rows={2} key={c.id + (c.atualizado_em ?? '')} defaultValue={c.atualizacao ?? ''} placeholder="Como está esse combinado?" aria-label="Andamento" onBlur={(e) => atualizar(c, e.target.value.trim())} />
                             {c.atualizado_em && <span className="muted" style={{ fontSize: 12 }}>Atualizado em {data(c.atualizado_em.slice(0, 10))}</span>}
                           </td>
                           <td>{(souGestor || sel.liderado_id === eu?.id) && <button className="pequeno" onClick={() => concluir(c)}>{c.status === 'concluido' ? 'Reabrir' : 'Concluir'}</button>}</td>
@@ -178,11 +193,11 @@ export default function OneAOne() {
               </div>
               {souGestor && (
                 <form className="linha" onSubmit={novoCombinado}>
-                  <input name="acao" placeholder="Ação" required style={{ flex: 2, minWidth: 200 }} aria-label="Ação" />
+                  <input name="acao" placeholder="Ação" maxLength={LIMITE_TEXTO} required style={{ flex: 2, minWidth: 200 }} aria-label="Ação" />
                   <select name="resp" aria-label="Responsável">
                     <option value={sel.liderado_id}>{sel.liderado.nome}</option><option value={eu?.id}>Eu</option>
                   </select>
-                  <input type="date" name="prazo" required aria-label="Prazo" />
+                  <input type="date" name="prazo" min={hojeLocal()} required aria-label="Prazo" />
                   <button className="pequeno">Adicionar</button>
                 </form>
               )}

@@ -51,6 +51,18 @@ Deno.serve(async (req) => {
   // CPF inexistente, inativo, sem acesso próprio ou sem e-mail real: mesma resposta de sucesso.
   if (!p || p.acesso_assistido || !p.email || p.email_ficticio) return responder(200, { ok: true })
 
+  // E-mail usado por outra pessoa ativa: não envia (o código chegaria na caixa de outra pessoa).
+  // O RH vê esse caso marcado como "E-mail repetido" na base de colaboradores.
+  const { count: repetidos } = await servico.from('pessoas').select('id', { count: 'exact', head: true })
+    .eq('email', p.email.trim().toLowerCase()).eq('ativo', true).eq('email_ficticio', false).neq('id', p.id)
+  if ((repetidos ?? 0) > 0) {
+    await servico.from('notificacoes').insert({
+      tipo: 'codigo_acesso', destinatario_id: p.id, chave: `codigo:${p.id}:${Date.now()}`,
+      status: 'ignorado', erro: 'E-mail repetido com outra pessoa: código não enviado',
+    })
+    return responder(200, { ok: true })
+  }
+
   const loginTecnico = `${cpf}@${DOMINIO_LOGIN}`
   // Cria o login na hora, se ainda não existir (o RH não precisa mais criar antes).
   if (!p.user_id) {

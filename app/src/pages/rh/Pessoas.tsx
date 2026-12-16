@@ -49,7 +49,7 @@ export default function Pessoas() {
   const [fPerfil, setFPerfil] = useState('')
   const [fGestor, setFGestor] = useState('')
   const [fSit, setFSit] = useState<'ativos' | 'inativos' | 'todos'>('ativos')
-  const [fKpi, setFKpi] = useState<'' | 'semLogin' | 'semGestor' | 'semPerfil'>('')
+  const [fKpi, setFKpi] = useState<'' | 'semLogin' | 'semGestor' | 'semPerfil' | 'emailRepetido'>('')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [editar, setEditar] = useState<PessoaLista | 'novo' | null>(null)
   const [mostrarImport, setMostrarImport] = useState(false)
@@ -129,14 +129,18 @@ export default function Pessoas() {
   const perfilNome = (id: number | null) => perfis.find((x) => x.id === id)?.nome
   const ativos = base.filter((p) => p.ativo)
   const semLogin = (p: PessoaLista) => !p.user_id && !p.acesso_assistido
-  const kpis = { ativos: ativos.length, semLogin: ativos.filter(semLogin).length, semGestor: ativos.filter((p) => !p.gestor_id).length, semPerfil: ativos.filter((p) => !p.perfil_id).length }
+  // E-mail repetido entre pessoas ativas: o código de acesso não é enviado para nenhuma delas.
+  const contaEmail = new Map<string, number>()
+  ativos.forEach((p) => { if (p.email && !p.email_ficticio) contaEmail.set(p.email.toLowerCase(), (contaEmail.get(p.email.toLowerCase()) ?? 0) + 1) })
+  const emailRepetido = (p: PessoaLista) => p.ativo && !!p.email && !p.email_ficticio && (contaEmail.get(p.email.toLowerCase()) ?? 0) > 1
+  const kpis = { emailRepetido: ativos.filter(emailRepetido).length, ativos: ativos.length, semLogin: ativos.filter(semLogin).length, semGestor: ativos.filter((p) => !p.gestor_id).length, semPerfil: ativos.filter((p) => !p.perfil_id).length }
   const areas = [...new Set(base.map((p) => p.area).filter(Boolean))].sort() as string[]
   const gestoresLista = Object.keys(lideradosDe).map((id) => porId.get(id)).filter(Boolean).sort((a, b) => a!.nome.localeCompare(b!.nome)) as PessoaLista[]
   const filtrada = useMemo(() => {
     const b = normal(busca)
     return base.filter((p) => (fSit === 'todos' || (fSit === 'ativos') === p.ativo)
       && (!fArea || p.area === fArea) && (!fPerfil || String(p.perfil_id) === fPerfil) && (!fGestor || p.gestor_id === fGestor)
-      && (fKpi !== 'semLogin' || semLogin(p)) && (fKpi !== 'semGestor' || !p.gestor_id) && (fKpi !== 'semPerfil' || !p.perfil_id)
+      && (fKpi !== 'semLogin' || semLogin(p)) && (fKpi !== 'semGestor' || !p.gestor_id) && (fKpi !== 'semPerfil' || !p.perfil_id) && (fKpi !== 'emailRepetido' || emailRepetido(p))
       && (!b || normal(`${p.nome} ${p.email ?? ''} ${p.cargo ?? ''} ${p.cpf_mascarado}`).includes(b)))
   }, [base, busca, fArea, fPerfil, fGestor, fSit, fKpi])
   const todosMarcados = filtrada.length > 0 && filtrada.every((p) => sel.has(p.id))
@@ -179,7 +183,7 @@ export default function Pessoas() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão RH</div><h1>Base de colaboradores</h1></div>
+        <div><div className="migalha">Visão Gente e Gestão</div><h1>Base de colaboradores</h1></div>
         {ehAdmin && (
           <div className="linha">
             <button onClick={() => setMostrarImport((v) => !v)} aria-expanded={mostrarImport}>{mostrarImport ? 'Fechar envio de planilha' : 'Subir planilha'}</button>
@@ -250,7 +254,7 @@ export default function Pessoas() {
       )}
 
       <div className="grade" style={{ ['--min' as string]: '180px' }}>
-        {([['', 'Ativos', kpis.ativos], ['semLogin', 'Sem login', kpis.semLogin], ['semGestor', 'Sem gestor', kpis.semGestor], ['semPerfil', 'Sem perfil de avaliação', kpis.semPerfil]] as const).map(([k, t, n]) => (
+        {([['', 'Ativos', kpis.ativos], ['semLogin', 'Sem login', kpis.semLogin], ['semGestor', 'Sem gestor', kpis.semGestor], ['semPerfil', 'Sem perfil de avaliação', kpis.semPerfil], ...(kpis.emailRepetido ? [['emailRepetido', 'E-mail repetido', kpis.emailRepetido] as const] : [])] as const).map(([k, t, n]) => (
           <button key={t} className="kpi-filtro" aria-pressed={fKpi === k && (k !== '' || fSit === 'ativos')} onClick={() => { setFKpi(k); setFSit('ativos') }}>
             <span className="muted">{t}</span><b>{n}</b>
           </button>
@@ -303,6 +307,7 @@ export default function Pessoas() {
                 {lideradosDe[p.id] > 0 && <span className="marcador m-ges">Gestor · {lideradosDe[p.id]}</span>}
                 {p.papel !== 'participante' && <span className="marcador m-rh">{p.papel === 'admin_rh' ? 'RH' : 'BP do RH'}</span>}
                 {p.ativo && semLogin(p) && <span className="marcador m-alerta">Sem login</span>}
+                {emailRepetido(p) && <span className="marcador m-erro" title="Outra pessoa ativa usa o mesmo e-mail. O código de acesso não é enviado até corrigir.">E-mail repetido</span>}
                 {!p.ativo && <span className="pill neutro">Inativo</span>}
               </td>
               {ehAdmin && (

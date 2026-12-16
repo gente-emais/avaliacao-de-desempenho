@@ -4,6 +4,8 @@ import { supabase, rpc, type Grupo, type StatusAvaliacao, type TipoRodada } from
 import { useAuth } from '../../lib/auth'
 import { GRUPO, STATUS, dataHora, umAceite, data as dataBr } from '../../lib/format'
 import { SELECT_DIARIO, TIPOS, type Registro } from './Diario'
+import { LIMITE_TEXTO } from '../../lib/validacao'
+import { visaoGuardada } from '../../lib/visao'
 
 interface Pergunta {
   id: number; ordem: number; texto: string; tipo: 'escala' | 'aberta' | 'sim_nao' | 'escolha'
@@ -196,11 +198,12 @@ export default function Formulario() {
   // Balão do diário de bordo: gestor preenchendo o Ciclo Avaliativo do liderado vê as anotações que fez para ele
   const mostraBalao = editavel && av.grupo === 'gestor' && av.rodada.tipo === 'avaliativo'
   const faixaCalc = notaRevisao == null ? null : faixasRev.find((f) => Math.round(notaRevisao * 100) / 100 >= f.minimo && Math.round(notaRevisao * 100) / 100 <= f.maximo)?.nome ?? null
+  const inicioDaVisao = visaoGuardada() === 'gestor' ? '/gestor' : '/'
   return (
     <>
       <div className="cabecalho">
         <div>
-          {visaoRh ? <Link to="/rh/acompanhamento" className="migalha">← Status das avaliações</Link> : <Link to="/" className="migalha">← O que fazer agora</Link>}
+          {visaoRh ? <Link to="/rh/acompanhamento" className="migalha">← Status das avaliações</Link> : <Link to={inicioDaVisao} className="migalha">← {inicioDaVisao === '/gestor' ? 'Tarefas da equipe' : 'O que fazer agora'}</Link>}
           <h1>{titulo}</h1>
           <p className="muted">{av.rodada.nome}{av.avaliado.cargo ? ` · ${av.avaliado.cargo}` : ''}{av.avaliado.perfil ? <> · Nível: <strong>{av.avaliado.perfil.nome}</strong></> : ''}{av.avaliado.acesso_assistido && av.grupo === 'gestor' ? ' · preenchimento assistido pelo gestor' : ''}</p>
         </div>
@@ -324,7 +327,7 @@ export default function Formulario() {
         <div className="card linha entre" style={{ flexDirection: 'row' }}>
           <span className="muted">{salvoEm ? `Salvo automaticamente às ${salvoEm}` : 'As respostas são salvas automaticamente.'}</span>
           <div className="linha">
-            <Link className="botao" to="/">Continuar depois</Link>
+            <Link className="botao" to={inicioDaVisao}>Continuar depois</Link>
             <button className="primario" onClick={enviar}>Enviar</button>
           </div>
         </div>
@@ -342,7 +345,7 @@ export default function Formulario() {
               </select>
             </label>
             <label className="campo">Comentário da revisão
-              <textarea rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} />
+              <textarea maxLength={LIMITE_TEXTO} rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} />
             </label>
           </div>
           <div><button className="primario" onClick={revisar}>{ajuste ? 'Salvar ajuste e concluir' : 'Confirmar classificação'}</button></div>
@@ -383,7 +386,7 @@ function CampoTexto(props: { valor: string | null; min: number; minP: number; ob
   const ok = t.trim().length >= props.min && palavras(t) >= props.minP
   return (
     <>
-      <textarea aria-label={props.rotulo} rows={3} value={t} disabled={!props.editavel} onChange={(e) => props.onChange(e.target.value)} />
+      <textarea maxLength={LIMITE_TEXTO} aria-label={props.rotulo} rows={3} value={t} disabled={!props.editavel} onChange={(e) => props.onChange(e.target.value)} />
       {props.editavel && props.obrigatorio && (
         <span className="muted" style={{ color: ok ? 'var(--ok)' : undefined }}>
           {ok ? 'Resposta completa' : `Escreva uma resposta desenvolvida: ${t.trim().length}/${props.min} caracteres, ${palavras(t)}/${props.minP} palavras`}

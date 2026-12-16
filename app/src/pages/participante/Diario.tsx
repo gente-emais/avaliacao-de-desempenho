@@ -3,12 +3,13 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase, nomesPorId } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { data as dataBr } from '../../lib/format'
+import { LIMITE_TEXTO, mensagemErro } from '../../lib/validacao'
 
 // Diário de bordo: o colaborador registra entregas e contribuições só para ele (o gestor não vê).
 // O gestor pode fazer registros no diário do liderado (reconhecimentos, pontos de melhoria): o liderado vê esses registros.
 export interface Registro {
   id: string; pessoa_id: string; autor_id: string; data: string; titulo: string; descricao: string | null; tipo: string
-  competencia_id: number | null; link: string | null; compartilhado: boolean
+  competencia_id: number | null; compartilhado: boolean
   comentarios: { id: string; texto: string; criado_em: string; autor: { nome: string } | null }[]
   usos: { avaliacao_id: string }[]
 }
@@ -16,7 +17,7 @@ export const TIPOS: Record<string, [string, string]> = {
   entrega: ['Entrega', 'm-ok'], melhoria: ['Melhoria', 'm-lid'], reconhecimento: ['Reconhecimento', 'm-ges'], aprendizado: ['Aprendizado', 'm-alerta'],
 }
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-export const SELECT_DIARIO = 'id, pessoa_id, autor_id, data, titulo, descricao, tipo, competencia_id, link, compartilhado, comentarios:diario_comentarios(id, texto, criado_em, autor:pessoas(nome)), usos:diario_usos(avaliacao_id)'
+export const SELECT_DIARIO = 'id, pessoa_id, autor_id, data, titulo, descricao, tipo, competencia_id, compartilhado, comentarios:diario_comentarios(id, texto, criado_em, autor:pessoas(nome)), usos:diario_usos(avaliacao_id)'
 
 export default function Diario() {
   const { eu } = useAuth()
@@ -68,14 +69,14 @@ export default function Diario() {
     const f = new FormData(form)
     const dados = {
       titulo: String(f.get('titulo') ?? '').trim(), descricao: String(f.get('descricao') ?? '').trim() || null,
-      data: String(f.get('data') || new Date().toISOString().slice(0, 10)), link: String(f.get('link') ?? '').trim() || null,
+      data: String(f.get('data') || new Date().toISOString().slice(0, 10)),
       tipo, competencia_id: comp, compartilhado: !proprio,
     }
     if (dados.titulo.length < 3) return setMsg({ t: 'Escreva o que aconteceu.', c: 'erro' })
     const { error } = editando
       ? await supabase.from('diario_registros').update({ ...dados, atualizado_em: new Date().toISOString() }).eq('id', editando.id)
       : await supabase.from('diario_registros').insert({ ...dados, pessoa_id: alvo, autor_id: eu!.id })
-    if (error) return setMsg({ t: error.message, c: 'erro' })
+    if (error) return setMsg({ t: mensagemErro(error), c: 'erro' })
     setMsg({ t: editando ? 'Registro atualizado.' : proprio ? 'Registro salvo no seu diário de bordo.' : `Registro salvo no diário de ${nomeAlvo.split(' ')[0]}. Ela(e) já consegue ver.`, c: 'ok' })
     limpar(form); carregar()
   }
@@ -94,7 +95,7 @@ export default function Diario() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>{proprio ? 'Diário de bordo' : `Diário de bordo de ${nomeAlvo}`}</h1></div>
+        <div><div className="migalha">{proprio ? "Visão do colaborador" : "Visão do gestor"}</div><h1>{proprio ? 'Diário de bordo' : `Diário de bordo de ${nomeAlvo}`}</h1></div>
       </div>
       <p className="muted" style={{ maxWidth: 900 }}>
         {proprio
@@ -115,8 +116,8 @@ export default function Diario() {
           <form className="card" onSubmit={salvar} key={editando?.id ?? 'novo'}>
             <h2>{editando ? 'Editar registro' : proprio ? 'Novo registro' : `Novo registro para ${nomeAlvo.split(' ')[0] || 'a pessoa'}`}</h2>
             <span className="muted">{proprio ? `No seu diário · ${eu?.nome ?? ''}` : `Registrado por você (${eu?.nome ?? ''}) no diário de ${nomeAlvo}`}</span>
-            <label className="campo">O que aconteceu<input name="titulo" defaultValue={editando?.titulo} placeholder={proprio ? 'Ex.: Reduzi o retrabalho no controle de medições' : 'Ex.: Conduziu muito bem a entrega do loteamento X'} required /></label>
-            <label className="campo">Conte com fatos e dados<textarea name="descricao" rows={4} defaultValue={editando?.descricao ?? ''} placeholder={proprio ? 'O que você fez, o resultado e como dá para comprovar' : 'O que você observou, o impacto e o que espera daqui para frente'} /></label>
+            <label className="campo">O que aconteceu<input name="titulo" maxLength={LIMITE_TEXTO} defaultValue={editando?.titulo} placeholder={proprio ? 'Ex.: Reduzi o retrabalho no controle de medições' : 'Ex.: Conduziu muito bem a entrega do loteamento X'} required /></label>
+            <label className="campo">Conte com fatos e dados<textarea maxLength={LIMITE_TEXTO} name="descricao" rows={4} defaultValue={editando?.descricao ?? ''} placeholder={proprio ? 'O que você fez, o resultado e como dá para comprovar' : 'O que você observou, o impacto e o que espera daqui para frente'} /></label>
             <div className="campo">Tipo
               <div className="linha">{Object.entries(TIPOS).map(([k, [t]]) => <button key={k} type="button" className={`chip${tipo === k ? ' on' : ''}`} aria-pressed={tipo === k} onClick={() => setTipo(k)}>{t}</button>)}</div>
             </div>
@@ -125,7 +126,6 @@ export default function Diario() {
             </div>
             <div className="grade" style={{ ['--min' as string]: '160px' }}>
               <label className="campo">Data<input name="data" type="date" defaultValue={editando?.data ?? new Date().toISOString().slice(0, 10)} /></label>
-              <label className="campo">Link (opcional)<input name="link" type="url" defaultValue={editando?.link ?? ''} placeholder="https://…" /></label>
             </div>
             <span className="muted">{proprio ? 'Só você vê este registro.' : `Este registro fica visível para ${nomeAlvo.split(' ')[0] || 'a pessoa'}.`}</span>
             <div className="linha">
@@ -168,7 +168,6 @@ function CartaoRegistro({ r, comp, meu, autor, quem, proprio, onEditar, onApagar
       </div>
       <h3>{r.titulo}</h3>
       {r.descricao && <p style={{ whiteSpace: 'pre-line', fontSize: 14 }}>{r.descricao}</p>}
-      {r.link && <a href={r.link} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Abrir link</a>}
       {r.comentarios.sort((a, b) => a.criado_em.localeCompare(b.criado_em)).map((c) => (
         <div key={c.id} className="comentario-gestor"><b>{c.autor?.nome ?? 'Gestor'}</b><span>{c.texto}</span></div>
       ))}
@@ -178,7 +177,7 @@ function CartaoRegistro({ r, comp, meu, autor, quem, proprio, onEditar, onApagar
       </div>
       {!meu && (
         <form className="linha" onSubmit={(e) => { e.preventDefault(); onComentar(texto); setTexto('') }}>
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Comentar este registro" aria-label="Comentário" style={{ flex: '1 1 240px' }} />
+          <input value={texto} maxLength={LIMITE_TEXTO} onChange={(e) => setTexto(e.target.value)} placeholder="Comentar este registro" aria-label="Comentário" style={{ flex: '1 1 240px' }} />
           <button className="pequeno">Comentar</button>
         </form>
       )}

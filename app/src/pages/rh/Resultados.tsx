@@ -72,7 +72,7 @@ export default function Resultados() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão RH</div><h1>Resultados das rodadas</h1></div>
+        <div><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></div>
         <div className="linha">
           {!rodada?.somente_leitura && <button onClick={() => acao('calcular_resultados')}>Recalcular notas</button>}
           {!rodada?.somente_leitura && !rodada?.resultado_liberado_em && <button className="primario" onClick={() => acao('liberar_resultados')}>Liberar devolutivas</button>}

@@ -162,7 +162,7 @@ export default function Rodadas() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão RH</div><h1>Rodadas e resultados</h1></div>
+        <div><div className="migalha">Visão Gente e Gestão</div><h1>Rodadas e resultados</h1></div>
         <button className="primario" onClick={() => setMostrarNova((v) => !v)} aria-expanded={mostrarNova}>{mostrarNova ? 'Fechar' : '+ Nova rodada'}</button>
       </div>
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}

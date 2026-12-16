@@ -6,7 +6,7 @@ import { STATUS, baixarCsv, umAceite } from '../../lib/format'
 import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
 import SeletorRodada from '../../components/SeletorRodada'
 
-// Status das avaliações (Visão RH): uma linha por participante da rodada; clique abre quem avalia quem.
+// Status das avaliações (Visão Gente e Gestão): uma linha por participante da rodada; clique abre quem avalia quem.
 interface Part { pessoa_id: string; nome: string; area: string | null; cargo: string | null; perfil_id: number | null; gestor_id: string | null; gestor_secundario_id: string | null; acesso_assistido: boolean }
 interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: string; avaliador_id: string; aceite: { aceito_em: string } | { aceito_em: string }[] | null }
 
@@ -105,7 +105,7 @@ export default function Acompanhamento() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão RH</div><h1>Status das avaliações</h1>
+        <div><div className="migalha">Visão Gente e Gestão</div><h1>Status das avaliações</h1>
           {rodada && <span className="muted">{parts.length} participantes · {comPend} com pendência</span>}</div>
         <div className="linha">
           <button onClick={exportar}>Exportar</button>

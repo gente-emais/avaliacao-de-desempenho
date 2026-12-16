@@ -41,7 +41,7 @@ export default function Equipe() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>Minha equipe</h1></div>
+        <div><div className="migalha">Visão do gestor</div><h1>Pessoas da equipe</h1></div>
         <span className="muted">{time.length} liderados · tudo de cada pessoa num cartão</span>
       </div>
       <div className="grade" style={{ ['--min' as string]: '300px' }}>

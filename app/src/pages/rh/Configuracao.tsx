@@ -18,7 +18,7 @@ export default function Configuracao() {
   const aba = params.get('aba') ?? 'faixas'
   return (
     <>
-      <div className="cabecalho"><div><div className="migalha">Visão RH</div><h1>Configuração</h1></div></div>
+      <div className="cabecalho"><div><div className="migalha">Visão Gente e Gestão</div><h1>Configuração</h1></div></div>
       <div role="tablist" className="linha" style={{ borderBottom: '1px solid var(--borda)', gap: 4 }}>
         {ABAS.map(([id, nome]) => (
           <button key={id} role="tab" aria-selected={aba === id} onClick={() => setParams({ aba: id })}

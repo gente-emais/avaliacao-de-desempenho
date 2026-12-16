@@ -64,7 +64,7 @@ export default function PainelEstrategico() {
   function Cabecalho() {
     return (
       <div className="cabecalho">
-        <div><div className="migalha">Visão RH</div><h1>Painel estratégico da AVD</h1></div>
+        <div><div className="migalha">Visão Gente e Gestão</div><h1>Painel estratégico da AVD</h1></div>
         <div className="linha">
           <select value={ano} onChange={(e) => setAno(Number(e.target.value))} aria-label="Ano">
             {(d?.anos.length ? d.anos : [ano]).map((a) => <option key={a} value={a}>Ano: {a}</option>)}

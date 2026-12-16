@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './styles.css'
 import { AuthProvider, senhaPendente, useAuth } from './lib/auth'
 import Layout from './components/Layout'
@@ -21,9 +21,12 @@ import Acompanhamento from './pages/rh/Acompanhamento'
 import Resultados from './pages/rh/Resultados'
 import Configuracao from './pages/rh/Configuracao'
 import PainelEstrategico from './pages/rh/PainelEstrategico'
+import Visoes from './pages/Visoes'
+import { opcoesVisao, visaoGuardada } from './lib/visao'
 
-function Protegido({ rh, children }: { rh?: boolean; children: React.ReactNode }) {
-  const { carregando, sessao, eu, ehRh } = useAuth()
+function Protegido({ rh, gestor, children }: { rh?: boolean; gestor?: boolean; children: React.ReactNode }) {
+  const { carregando, sessao, eu, ehRh, temEquipe } = useAuth()
+  const { pathname } = useLocation()
   if (carregando) return <div className="login"><div className="card">Carregando…</div></div>
   if (!sessao) return <Navigate to="/login" replace />
   // Entrou pelo código e ainda não criou a senha: termina isso antes de usar o sistema.
@@ -35,6 +38,9 @@ function Protegido({ rh, children }: { rh?: boolean; children: React.ReactNode }
     </div></div>
   )
   if (rh && !ehRh) return <Navigate to="/" replace />
+  if (gestor && !temEquipe) return <Navigate to="/" replace />
+  // Mais de uma visão e nenhuma escolhida nesta aba: passa pela tela de escolha (só ao abrir o início).
+  if (pathname === '/' && opcoesVisao(temEquipe, ehRh).length > 1 && !visaoGuardada()) return <Navigate to="/visoes" replace />
   return <>{children}</>
 }
 
@@ -47,8 +53,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
           <Route path="/definir-senha" element={<DefinirSenha />} />
           <Route path="/configurar" element={<PrimeiroAdmin />} />
+          <Route path="/visoes" element={<Protegido><Visoes /></Protegido>} />
           <Route element={<Protegido><Layout /></Protegido>}>
-            <Route index element={<Inicio />} />
+            <Route index element={<Inicio visao="colaborador" />} />
+            <Route path="gestor" element={<Protegido gestor><Inicio visao="gestor" /></Protegido>} />
             <Route path="autoavaliacao" element={<Navigate to="/?aba=avaliativo" replace />} />
             <Route path="diario" element={<Diario />} />
             <Route path="equipe" element={<Equipe />} />

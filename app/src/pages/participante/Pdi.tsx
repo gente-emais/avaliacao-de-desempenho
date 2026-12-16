@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { data } from '../../lib/format'
+import { LIMITE_TEXTO, mensagemErro } from '../../lib/validacao'
+import { visaoGuardada } from '../../lib/visao'
 
 interface Tarefa { id: string; nome: string; concluida: boolean; ordem: number }
 interface Objetivo {
@@ -27,7 +29,10 @@ const COMO_PDI: Explicacao = {
 }
 
 export default function Pdi() {
-  const { eu, temEquipe } = useAuth()
+  const { eu, temEquipe: temTime } = useAuth()
+  // Na visão do colaborador o PDI é só o da pessoa; a equipe aparece na visão do gestor.
+  const daEquipe = temTime && visaoGuardada() === 'gestor'
+  const temEquipe = daEquipe
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
   const [alvo, setAlvo] = useState<string>('')
   const [todos, setTodos] = useState<Objetivo[]>([])
@@ -48,6 +53,7 @@ export default function Pdi() {
       const time = (data as Pessoa[]) ?? []
       setPessoas(time)
       if (!time.length) return
+      if (!pessoaParam) setAlvo(time[0].id)
       const { data: o } = await supabase.from('pdi_objetivos').select('pessoa_id, status').in('pessoa_id', time.map((p) => p.id))
       const r: Record<string, { total: number; concluidos: number }> = {}
       ;((o as { pessoa_id: string; status: string }[]) ?? []).forEach((x) => { const y = (r[x.pessoa_id] ||= { total: 0, concluidos: 0 }); y.total++; if (x.status === 'concluido') y.concluidos++ })
@@ -92,7 +98,7 @@ export default function Pdi() {
       inicio: f.get('inicio'), fim: f.get('fim'), carga_horaria: f.get('carga') ? Number(f.get('carga')) : null,
       competencia_id: f.get('competencia') ? Number(f.get('competencia')) : null,
     })
-    if (error) return setErro('Confira as datas: a data final precisa ser depois da inicial.')
+    if (error) return setErro(mensagemErro(error))
     setNovo(false); setErro(''); carregar()
   }
 
@@ -103,7 +109,7 @@ export default function Pdi() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>{alvo && alvo !== eu?.id ? `PDI de ${pessoas.find((p) => p.id === alvo)?.nome ?? ''}` : 'PDI · Objetivos'}</h1></div>
+        <div><div className="migalha">{daEquipe ? 'Visão do gestor' : 'Visão do colaborador'}</div><h1>{alvo && alvo !== eu?.id ? `PDI de ${pessoas.find((p) => p.id === alvo)?.nome ?? ''}` : 'PDI · Objetivos'}</h1></div>
         <div className="linha">
           {temEquipe && (
             <select value={alvo} onChange={(e) => setAlvo(e.target.value)} aria-label="De quem é o PDI">
@@ -114,7 +120,7 @@ export default function Pdi() {
           <button className="primario" onClick={() => setNovo(!novo)}>+ Novo objetivo</button>
         </div>
       </div>
-      <AbasMeuEspaco />
+      {!daEquipe && <AbasMeuEspaco />}
       <ComoFunciona titulo="PDI" explicacao={COMO_PDI} aberto={objs.length === 0 && alvo === eu?.id} />
       {temEquipe && pessoas.length > 0 && (
         <section className="card">
@@ -153,14 +159,14 @@ export default function Pdi() {
         <form className="card" onSubmit={criar}>
           <h2>Novo objetivo</h2>
           <div className="grade" style={{ ['--min' as string]: '200px' }}>
-            <label className="campo">Nome<input name="nome" required /></label>
+            <label className="campo">Nome<input name="nome" maxLength={LIMITE_TEXTO} required /></label>
             <label className="campo">Tipo<select name="tipo"><option value="desenvolvimento">Desenvolvimento</option><option value="carreira">Carreira</option></select></label>
             <label className="campo">Início<input type="date" name="inicio" required /></label>
-            <label className="campo">Fim<input type="date" name="fim" required /></label>
+            <label className="campo">Fim<input type="date" name="fim" required onChange={(e) => { const ini = (e.currentTarget.form?.elements.namedItem('inicio') as HTMLInputElement | null)?.value; e.currentTarget.setCustomValidity(ini && e.currentTarget.value < ini ? 'A data de fim não pode ser antes do início.' : '') }} /></label>
             <label className="campo">Carga horária (h)<input type="number" min="0" step="0.5" name="carga" /></label>
             <label className="campo">Competência ligada<select name="competencia"><option value="">—</option>{comps.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
           </div>
-          <label className="campo">Descrição<textarea name="descricao" rows={2} /></label>
+          <label className="campo">Descrição<textarea maxLength={LIMITE_TEXTO} name="descricao" rows={2} /></label>
           {erro && <div className="aviso erro">{erro}</div>}
           <div className="linha"><button className="primario">Salvar</button><button type="button" onClick={() => setNovo(false)}>Cancelar</button></div>
         </form>
@@ -206,7 +212,7 @@ function EntradaRapida({ rotulo, onEnviar }: { rotulo: string; onEnviar: (v: str
   const [v, setV] = useState('')
   return (
     <form className="linha" onSubmit={(e) => { e.preventDefault(); onEnviar(v); setV('') }}>
-      <input aria-label={rotulo} placeholder={rotulo} value={v} onChange={(e) => setV(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+      <input aria-label={rotulo} placeholder={rotulo} maxLength={LIMITE_TEXTO} value={v} onChange={(e) => setV(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
       <button className="pequeno">Adicionar</button>
     </form>
   )

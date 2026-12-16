@@ -23,9 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [temEquipe, setTemEquipe] = useState(false)
   const [temAuto, setTemAuto] = useState(false)
   const [carregando, setCarregando] = useState(true)
+  // Só decide 'sem login' depois de ler a sessão guardada; antes disso um link direto (ex.: do e-mail) caía na entrada.
+  const [sessaoLida, setSessaoLida] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
+    supabase.auth.getSession().then(({ data }) => { setSessao(data.session); setSessaoLida(true) })
     // Se outra aba do mesmo navegador entrar com outro login, esta aba recarrega já com o novo usuário,
     // para ninguém registrar nada achando que está em outra pessoa.
     let ultimo: string | null = null
@@ -46,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let ativo = true
     async function carregar() {
+      if (!sessaoLida) return
       if (!sessao) { setEu(null); setCarregando(false); return }
       setCarregando(true)
       const { data } = await supabase.from('pessoas').select(PESSOA_COLS).eq('user_id', sessao.user.id).maybeSingle()
@@ -70,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     carregar()
     return () => { ativo = false }
-  }, [sessao])
+  }, [sessao, sessaoLida])
 
   const valor: AuthCtx = {
     carregando,

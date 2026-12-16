@@ -95,7 +95,7 @@ export default function MeuResultado() {
   const atual = lista.find((l) => l.rodada_id === sel)
   if (!lista.length) return (
     <>
-      <div className="cabecalho"><div><div className="migalha">Meu espaço</div><h1>Meu resultado</h1></div></div>
+      <div className="cabecalho"><div><div className="migalha">Visão do colaborador</div><h1>Meu resultado</h1></div></div>
       <div className="card"><p>Seu resultado aparece aqui quando o RH liberar a devolutiva da rodada.</p></div>
     </>
   )
@@ -115,7 +115,7 @@ export default function MeuResultado() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>Meu resultado</h1></div>
+        <div><div className="migalha">Visão do colaborador</div><h1>Meu resultado</h1></div>
         <div className="linha">
           <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Rodada">
             {lista.map((l) => <option key={l.rodada_id} value={l.rodada_id}>{l.rodada.nome}</option>)}

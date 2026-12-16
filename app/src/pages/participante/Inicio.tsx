@@ -35,10 +35,11 @@ const PROCESSOS: { tipo: TipoRodada; nome: string }[] = [
 const hoje = new Date().toISOString().slice(0, 10)
 const ddmm = (d: string) => data(d).slice(0, 5)
 
-export default function Inicio() {
+export default function Inicio({ visao = 'colaborador' }: { visao?: 'colaborador' | 'gestor' }) {
   const { eu, temEquipe } = useAuth()
+  const gestor = visao === 'gestor'
   const [params, setParams] = useSearchParams()
-  const aba = params.get('aba')
+  const aba = gestor ? null : params.get('aba')
   const anoAtualCal = new Date().getFullYear()
   const anoF = Number(params.get('ano') ?? anoAtualCal)
   const pessoaF = params.get('pessoa') ?? 'todos'
@@ -108,12 +109,15 @@ export default function Inicio() {
     try { await rpc('dar_aceite', { p_avaliacao: id }); setTodosAceites((l) => l.filter((x) => x.id !== id)); setMsg('Aceite registrado. Obrigado!'); carregar() } catch (e) { setMsg((e as Error).message) }
   }
 
-  // Filtros do topo: ano da rodada, pessoa (gestor) e situação
-  const passaPessoa = (t: Tarefa) => pessoaF === 'todos' || (pessoaF === 'eu' ? t.avaliado_id === eu?.id || t.grupo === 'lider' : t.avaliado_id === pessoaF)
+  // Filtros do topo: ano da rodada, pessoa (gestor) e situação.
+  // Visão do colaborador: o que a pessoa faz como colaborador (auto, líder, par) e o próprio aceite.
+  // Visão do gestor: avaliações dos liderados, revisões e aceites marcados por quem não tem login.
+  const passaPessoa = (t: Tarefa) => pessoaF === 'todos' || pessoaF === 'eu' || t.avaliado_id === pessoaF
+  const daVisao = (t: Tarefa) => (gestor ? t.grupo === 'gestor' : t.grupo !== 'gestor')
   const ehPendente = (t: Tarefa) => (t.status === 'pendente' || t.status === 'em_andamento') && t.rodada.status === 'aberta'
-  const tarefas = todasMinhas.filter((t) => t.rodada.ano === anoF && passaPessoa(t) && (sitF === 't' || ehPendente(t)))
-  const revisoes = todasRevisoes.filter((t) => t.rodada.ano === anoF && passaPessoa(t))
-  const aceites = todosAceites.filter((t) => t.rodada.ano === anoF && passaPessoa(t))
+  const tarefas = todasMinhas.filter((t) => daVisao(t) && t.rodada.ano === anoF && passaPessoa(t) && (sitF === 't' || ehPendente(t)))
+  const revisoes = gestor ? todasRevisoes.filter((t) => t.rodada.ano === anoF && passaPessoa(t)) : []
+  const aceites = todosAceites.filter((t) => (gestor ? t.avaliado_id !== eu?.id : t.avaliado_id === eu?.id) && t.rodada.ano === anoF && passaPessoa(t))
   const pdiAno = objsTodos.filter((x) => x.ano === anoF && (sitF === 't' || x.status !== 'concluido'))
   const anosOpcoes = [...new Set([anoAtualCal, ...Object.values(anos).flat().map((a) => a.ano), ...pdi.anos, ...one.anos])].sort((a, b) => b - a)
   const totalPend = PROCESSOS.reduce((s, p) => s + tarefas.filter((t) => t.rodada.tipo === p.tipo && ehPendente(t)).length, 0) + revisoes.length + aceites.length
@@ -130,7 +134,7 @@ export default function Inicio() {
       <section className="processo">
         <div className="processo-topo">
           <h2>{nome}{n > 0 ? <span className="contador pend">{n} {n === 1 ? 'pendência' : 'pendências'}</span> : lista.length > 0 && <span className="contador ok">em dia</span>}</h2>
-          {lista.length > 0 && <Link className="muted" to={`/?aba=${tipo}&ano=${anoF}`}>Ver rodadas de {anoF} →</Link>}
+          {lista.length > 0 && !gestor && <Link className="muted" to={`/?aba=${tipo}&ano=${anoF}`}>Ver rodadas de {anoF} →</Link>}
         </div>
         {n > 0 || minhas.length > 0 ? (
           <div className="tiles">
@@ -159,7 +163,7 @@ export default function Inicio() {
           </div>
         ) : (
           <p className="em-dia">
-            {tipo === 'contratacao' && minhaContratacao && umAceite(minhaContratacao.aceite)
+            {gestor ? '✓ Nada pendente da equipe neste processo.' : tipo === 'contratacao' && minhaContratacao && umAceite(minhaContratacao.aceite)
               ? `✓ Sua contratação ${minhaContratacao.rodada.ano} está com aceite dado (${data(umAceite(minhaContratacao.aceite)!.aceito_em)}). Nada a fazer agora.`
               : lista.some((a) => a.aberta) ? '✓ Nada pendente na rodada aberta.' : lista.length ? 'Nenhuma rodada aberta agora.' : 'Você ainda não participou de rodadas deste processo.'}
           </p>
@@ -171,25 +175,25 @@ export default function Inicio() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Meu espaço</div><h1>Olá, {eu?.nome.split(' ')[0]}</h1>
+        <div><div className="migalha">{gestor ? 'Visão do gestor' : 'Visão do colaborador'}</div><h1>{gestor ? 'Tarefas da equipe' : `Olá, ${eu?.nome.split(' ')[0]}`}</h1>
           {!aba && !carregando && <span className="muted">{totalPend ? `${totalPend} ${totalPend === 1 ? 'pendência' : 'pendências'} em ${rodadasAbertas} ${rodadasAbertas === 1 ? 'rodada aberta' : 'rodadas abertas'}` : 'Nada pendente agora'}</span>}</div>
         <div className="linha">
           <select value={anoF} onChange={(e) => filtro('ano', e.target.value)} aria-label="Ano">{anosOpcoes.map((a) => <option key={a} value={a}>Ano: {a}</option>)}</select>
-          {temEquipe && (
-            <select value={pessoaF} onChange={(e) => filtro('pessoa', e.target.value)} aria-label="Pessoa">
-              <option value="todos">Pessoa: eu e minha equipe</option><option value="eu">Pessoa: só eu</option>
+          {gestor && temEquipe && (
+            <select value={pessoaF === 'eu' ? 'todos' : pessoaF} onChange={(e) => filtro('pessoa', e.target.value)} aria-label="Pessoa">
+              <option value="todos">Pessoa: toda a equipe</option>
               {liderados.map((l) => <option key={l.id} value={l.id}>Pessoa: {l.nome}</option>)}
             </select>
           )}
           <select value={sitF} onChange={(e) => filtro('sit', e.target.value)} aria-label="Situação"><option value="p">Situação: com pendência</option><option value="t">Situação: tudo</option></select>
         </div>
       </div>
-      <AbasMeuEspaco />
+      {!gestor && <AbasMeuEspaco />}
       {aba === 'contratacao' || aba === 'avaliativo' || aba === 'feedback' ? <MinhasRodadas tipo={aba} /> : carregando ? <div className="card"><p>Carregando…</p></div> : <>
         {msg && <div className="aviso info">{msg}</div>}
         {blocos.map((p) => <Bloco key={p.tipo} tipo={p.tipo} nome={p.nome} />)}
 
-        <div className="grade" style={{ ['--min' as string]: '340px' }}>
+        {!gestor && <div className="grade" style={{ ['--min' as string]: '340px' }}>
           <section className="processo">
             <div className="processo-topo">
               <h2>PDI{pdiAno.filter((o) => o.status !== 'concluido').length > 0 ? <span className="contador pend">{pdiAno.filter((o) => o.status !== 'concluido').length} em aberto</span> : pdi.anos.length > 0 && <span className="contador ok">em dia</span>}</h2>
@@ -219,7 +223,7 @@ export default function Inicio() {
             ))}
             {!one.proximo && one.combinados.length === 0 && <p className="em-dia">{one.anos.length ? '✓ Nenhum combinado em aberto.' : 'Nenhum encontro registrado ainda.'}</p>}
           </section>
-        </div>
+        </div>}
         <p className="muted">Atualizado em {dataHora(new Date().toISOString())}</p>
       </>}
     </>
