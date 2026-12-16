@@ -77,9 +77,13 @@ export default function Pessoas() {
   async function lerArquivo(f: File) {
     setMsg(null); setPrevia(null)
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true })
-    const aba = wb.Sheets[wb.SheetNames[0]]
-    const bruto = XLSX.utils.sheet_to_json<Record<string, unknown>>(aba, { defval: '', raw: false })
-    const crus = XLSX.utils.sheet_to_json<Record<string, unknown>>(aba, { defval: '', raw: true })
+    // Aceita também o arquivo de backup: usa a aba Colaboradores, se existir, e acha a linha do cabeçalho (a que tem CPF).
+    const nomeAba = wb.SheetNames.find((n) => normal(n) === 'colaboradores') ?? wb.SheetNames[0]
+    const aba = wb.Sheets[nomeAba]
+    const grade = XLSX.utils.sheet_to_json<unknown[]>(aba, { header: 1, defval: '', raw: false })
+    const linhaCab = Math.max(0, grade.findIndex((r) => r.some((c) => normal(String(c)) === 'cpf')))
+    const bruto = XLSX.utils.sheet_to_json<Record<string, unknown>>(aba, { defval: '', raw: false, range: linhaCab })
+    const crus = XLSX.utils.sheet_to_json<Record<string, unknown>>(aba, { defval: '', raw: true, range: linhaCab })
     const mapeadas = bruto.map((l, i) => {
       const o: Record<string, string> = {}
       Object.entries(l).forEach(([k, v]) => {

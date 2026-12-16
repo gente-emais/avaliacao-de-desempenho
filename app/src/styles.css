@@ -93,6 +93,7 @@ td { padding: 12px; border-top: 1px solid #e8eef6; vertical-align: top; }
 .aviso.erro { background: var(--erro-bg); color: var(--erro); }
 .aviso.ok { background: var(--ok-bg); color: var(--ok); }
 .aviso.info { background: var(--info-bg); color: var(--info); }
+.aviso.pend { background: var(--pend-bg); color: var(--pend); }
 .aviso.neutro { background: var(--neutro-bg); color: var(--cinza-verde); }
 
 .barra { height: 10px; border-radius: 5px; background: #dbe4f0; overflow: hidden; }

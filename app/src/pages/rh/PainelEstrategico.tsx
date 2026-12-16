@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { rpc } from '../../lib/supabase'
 import { baixarCsv, data } from '../../lib/format'
+import LembreteBackup from '../../components/LembreteBackup'
 
 // Painel estratégico da AVD: jornada por etapa, indicadores, funil, faixas, liderança, desenvolvimento e pontos de atenção.
 // Todo cartão é clicável e abre o detalhamento (com exportação).
@@ -79,6 +80,7 @@ export default function PainelEstrategico() {
   return (
     <div ref={raiz} className="estrategico">
       <Cabecalho />
+      <LembreteBackup />
 
       <section className="card">
         <div className="linha entre"><h2>Jornada da AVD · gestão à vista de cada etapa</h2><span className="muted">Clique em uma etapa para ver o detalhe</span></div>
