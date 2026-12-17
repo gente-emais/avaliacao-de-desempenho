@@ -449,3 +449,6 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 
 .rodada-card .topo.topo-coluna { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; }
 .rodada-card .topo.topo-coluna .pill { margin-top: 4px; }
+
+.nove-c { position: relative; }
+.nove-num { position: absolute; top: 5px; left: 8px; font-style: normal; font-size: 12px; font-weight: 800; opacity: .75; }

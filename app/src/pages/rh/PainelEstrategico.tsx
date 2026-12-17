@@ -175,19 +175,18 @@ export default function PainelEstrategico() {
 
         <section className="card">
           <h2>9-box · talentos e riscos</h2>
-          <p className="muted">{c.nine.ano ? `Desempenho = faixa de ${c.nine.ano}. Potencial = trajetória de ${c.nine.anterior} para ${c.nine.ano}.` : 'Precisa de resultados em dois ciclos.'}</p>
+          <p className="muted">{c.nine.ano ? `Competências = faixa de ${c.nine.ano}. Resultados = evolução da faixa de ${c.nine.anterior} para ${c.nine.ano}.` : 'Precisa de resultados em dois ciclos.'}</p>
           <div className="nove">
-            <span className="eixo-y">Potencial →</span>
+            <span className="eixo-y">Resultados →</span>
             {c.nine.celulas.map((q) => (
-              <button key={q.id} className="nove-c" style={{ background: q.bg, color: q.fg }} onClick={() => abrir(q.detalhe)} title={q.desc}>
-                <b>{q.n}</b><span>{q.nome}</span>
+              <button key={q.id} className="nove-c" style={{ background: q.bg, color: q.fg }} onClick={() => abrir(q.detalhe)} title={`${q.num} · ${q.nome}: ${q.desc}`}>
+                <i className="nove-num">{q.num}</i><b>{q.n}</b><span>{q.nome}</span>
               </button>
             ))}
             <span />
-            <span className="eixo-x">Desempenho (faixa) →</span>
+            <span className="eixo-x">Competências →</span>
           </div>
           {c.nine.semHistorico > 0 && <span className="muted">{c.nine.semHistorico} {c.nine.semHistorico === 1 ? "pessoa" : "pessoas"} sem resultado no ciclo anterior {c.nine.semHistorico === 1 ? "fica" : "ficam"} fora do 9-box.</span>}
-          <span className="muted">Quando o critério de potencial for definido, ele substitui a trajetória no eixo vertical.</span>
         </section>
 
         <section className="card">
@@ -429,16 +428,18 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
   const pares = comAtual.filter((x) => x.an)
   const desemp = (x: (typeof pares)[number]) => { const o = ordem(x.at); return o >= topo ? 2 : o === topo - 1 ? 1 : 0 }
   const poten = (x: (typeof pares)[number]) => { const a = ordem(x.at), b = ordem(x.an); return a > b || (a === topo && b === topo) ? 2 : a === b ? 1 : 0 }
-  const NOMES = [ // [potencial][desempenho]
-    [['Insuficiente', 'baixo desempenho e em queda', '#f8ddd3', '#8a3416'], ['Eficaz', 'bom desempenho, em queda', '#ffefab', '#5c4a00'], ['Comprometido', 'alto desempenho, em queda', '#d5f5ea', '#14604f']],
-    [['Questionável', 'baixo desempenho, estável', '#f8ddd3', '#8a3416'], ['Mantenedor', 'bom desempenho, estável', '#e0e9fc', '#2f4858'], ['Forte desempenho', 'alto desempenho, estável', '#4ed8b0', '#130c0e']],
-    [['Enigma', 'baixo desempenho, mas subindo', '#ffefab', '#5c4a00'], ['Forte potencial', 'bom desempenho e subindo', '#4ed8b0', '#130c0e'], ['Talento', 'Consolidado e consistente ou subindo', '#1e756a', '#ffffff']],
+  // [resultados][competências]; número do quadrante como no modelo Emais: colunas de competências, de baixo para cima
+  const NOMES = [
+    [['Em alerta', 'competências e resultado abaixo do esperado', '#f8ddd3', '#8a3416'], ['Em construção', 'competências em desenvolvimento, resultado em queda', '#ffefab', '#5c4a00'], ['Cultura forte, resultado a crescer', 'competências consolidadas, resultado em queda', '#d5f5ea', '#14604f']],
+    [['Precisa de foco', 'competências baixas, resultado estável', '#f8ddd3', '#8a3416'], ['Base do time', 'competências e resultado estáveis', '#e0e9fc', '#2f4858'], ['Referência no jeito Emais', 'competências consolidadas, resultado estável', '#4ed8b0', '#130c0e']],
+    [['Entrega, mas fora do jeito Emais', 'resultado em alta, competências baixas', '#ffefab', '#5c4a00'], ['Obstinado por resultado', 'resultado em alta, competências em desenvolvimento', '#4ed8b0', '#130c0e'], ['Destaque Emais', 'competências consolidadas e resultado em alta', '#1e756a', '#ffffff']],
   ]
   const celulas = [2, 1, 0].flatMap((pt) => [0, 1, 2].map((ds) => {
     const [nomeQ, desc, bg, fg] = NOMES[pt][ds]
     const l = pares.filter((x) => poten(x) === pt && desemp(x) === ds)
-    return { id: `${pt}${ds}`, nome: nomeQ, desc, bg, fg, n: l.length,
-      detalhe: { titulo: `9-box · ${nomeQ}`, sub: desc, colunas: ['Colaborador', 'Área', 'Gestor', String(aAnt ?? ''), String(aT ?? '')],
+    const num = ds * 3 + pt + 1
+    return { id: `${pt}${ds}`, num, nome: nomeQ, desc, bg, fg, n: l.length,
+      detalhe: { titulo: `9-box · ${num} · ${nomeQ}`, sub: desc, colunas: ['Colaborador', 'Área', 'Gestor', String(aAnt ?? ''), String(aT ?? '')],
         linhas: l.map((x) => [...linhaPessoa(x.p.id), x.an!.faixa ?? '—', x.at!.faixa ?? '—'] as Cel[]) } }
   }))
   const nine = { ano: pares.length ? aT : undefined, anterior: aAnt, celulas, semHistorico: comAtual.length - pares.length }
