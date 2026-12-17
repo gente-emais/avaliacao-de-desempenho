@@ -60,7 +60,7 @@ export default function JornadaAvd({ pessoaId }: { pessoaId: string }) {
   })
 
   return (
-    <section className="card jornada">
+    <section className="card jornada-avd">
       <div className="processo-topo">
         <h2>Sua jornada AVD {ano}</h2>
         <span className="muted">{veterano ? 'Você já teve feedback: o PDI abre o seu ano' : 'Primeira rodada: o PDI vem depois do feedback'}</span>
