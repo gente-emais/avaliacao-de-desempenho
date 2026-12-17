@@ -43,6 +43,7 @@ export default function Rodadas() {
   const [contagem, setContagem] = useState<{ total: number; porPerfil: Record<string, number>; semGestor: number } | null>(null)
   const [foraDoCiclo, setForaDoCiclo] = useState<{ nome: string; area: string | null; data_admissao: string | null; motivo: string | null }[]>([])
   const [verFora, setVerFora] = useState(false)
+  const [editando, setEditando] = useState<string | null>(null)
 
   async function carregar() {
     const { data } = await supabase.from('rodadas').select('*, etapas:rodada_etapas(*)').order('criado_em', { ascending: false })
@@ -236,7 +237,13 @@ export default function Rodadas() {
                     <span className="muted">{TIPO_RODADA[r.tipo]}</span><h3>{r.nome}</h3>
                     <span className={`pill ${STATUS_RODADA[r.status][1]}`}>{STATUS_RODADA[r.status][0]}</span>
                   </div>
-                  {r.status === 'aberta' && atual && <span className="muted">Etapa {ord.indexOf(atual) + 1} de {ord.length}: <strong>{atual.nome}</strong></span>}
+                  {r.status === 'aberta' && atual && <span className="muted">Etapa {ord.indexOf(atual) + 1} de {ord.length}: <strong>{atual.nome}</strong>{atual.inicio ? ` · ${data(atual.inicio)} a ${data(atual.fim)}` : ''}</span>}
+                  {r.status !== 'historica' && (
+                    <ul className="etapas-datas">
+                      {ord.map((e) => <li key={e.ordem} className={e.status === 'aberta' ? 'atual' : ''}><span>{e.ordem}. {e.nome}</span><span>{e.inicio ? `${data(e.inicio)} a ${data(e.fim)}` : 'sem data'}</span></li>)}
+                    </ul>
+                  )}
+                  {editando === r.id && <EditarRodada rodada={r} onFechar={(ok) => { setEditando(null); if (ok) { setMsg({ t: `"${ok}" atualizada.`, c: 'ok' }); carregar() } }} />}
                   {r.status !== 'historica' && r.status !== 'rascunho' && nn && (
                     <>
                       <div className="linha entre" style={{ fontSize: 13 }}>
@@ -258,6 +265,7 @@ export default function Rodadas() {
                   )}
                   <div className="acoes">
                     {r.status === 'rascunho' && <button className="primario pequeno" onClick={() => abrirRodada(r.id)}>Abrir rodada</button>}
+                    {r.status !== 'historica' && editando !== r.id && <button className="pequeno" onClick={() => setEditando(r.id)}>Editar</button>}
                     {r.status !== 'rascunho' && r.status !== 'historica' && <Link className="botao pequeno" to={`/rh/acompanhamento?rodada=${r.id}`}>Status</Link>}
                     {r.status !== 'rascunho' && <Link className="botao pequeno" to={`/rh/resultados?rodada=${r.id}`}>{r.tipo === 'avaliativo' ? 'Resultados' : 'Respostas'}</Link>}
                     {r.status === 'aberta' && atual && ord.indexOf(atual) < ord.length - 1 && <button className="pequeno" onClick={() => avancarEtapa(r)}>Fechar etapa</button>}
@@ -272,5 +280,56 @@ export default function Rodadas() {
       ))}
       {lista.length === 0 && <div className="card"><p className="muted">Nenhuma rodada ainda. Clique em "+ Nova rodada".</p></div>}
     </>
+  )
+}
+
+// Editar a rodada: nome e as datas (e nomes) de cada etapa. Vale para rascunho, aberta e encerrada.
+function EditarRodada({ rodada, onFechar }: { rodada: RodadaCompleta; onFechar: (ok?: string) => void }) {
+  const [nome, setNome] = useState(rodada.nome)
+  const [etapas, setEtapas] = useState<Etapa[]>([...rodada.etapas].sort((a, b) => a.ordem - b.ordem).map((e) => ({ ...e })))
+  const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const mudar = (i: number, campo: 'nome' | 'inicio' | 'fim', v: string) => setEtapas((l) => l.map((e, j) => (j === i ? { ...e, [campo]: v } : e)))
+
+  async function salvar() {
+    setErro('')
+    if (!nome.trim()) return setErro('Informe o nome da rodada.')
+    for (const [i, e] of etapas.entries()) {
+      if (!e.nome.trim() || !e.inicio || !e.fim) return setErro(`Etapa ${e.ordem}: preencha nome, início e fim.`)
+      if (e.fim < e.inicio) return setErro(`Etapa ${e.ordem} (${e.nome}): o fim não pode ser antes do início.`)
+      if (i > 0 && e.inicio < etapas[i - 1].inicio) return setErro(`Etapa ${e.ordem} (${e.nome}) começa antes da etapa ${etapas[i - 1].ordem}. Ajuste a ordem das datas.`)
+    }
+    setSalvando(true)
+    try {
+      if (nome.trim() !== rodada.nome) {
+        const { error } = await supabase.from('rodadas').update({ nome: nome.trim() }).eq('id', rodada.id)
+        if (error) return setErro(error.message)
+      }
+      for (const e of etapas) {
+        const o = rodada.etapas.find((x) => x.id === e.id)
+        if (o && o.nome === e.nome && o.inicio === e.inicio && o.fim === e.fim) continue
+        const { error } = await supabase.from('rodada_etapas').update({ nome: e.nome.trim(), inicio: e.inicio, fim: e.fim }).eq('id', e.id!)
+        if (error) return setErro(error.message)
+      }
+      onFechar(nome.trim())
+    } finally { setSalvando(false) }
+  }
+
+  return (
+    <div className="editar-rodada">
+      <label className="campo">Nome da rodada<input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} /></label>
+      {etapas.map((e, i) => (
+        <fieldset key={e.ordem} className="editar-etapa">
+          <legend>Etapa {e.ordem}{e.status === 'aberta' ? ' · em andamento' : e.status === 'fechada' ? ' · fechada' : ''}</legend>
+          <label className="campo">Nome<input value={e.nome} onChange={(x) => mudar(i, 'nome', x.target.value)} maxLength={120} /></label>
+          <div className="linha" style={{ gap: 8 }}>
+            <label className="campo" style={{ flex: 1 }}>Início<input type="date" value={e.inicio ?? ''} onChange={(x) => mudar(i, 'inicio', x.target.value)} /></label>
+            <label className="campo" style={{ flex: 1 }}>Fim<input type="date" value={e.fim ?? ''} min={e.inicio || undefined} onChange={(x) => mudar(i, 'fim', x.target.value)} /></label>
+          </div>
+        </fieldset>
+      ))}
+      {erro && <div className="aviso erro">{erro}</div>}
+      <div className="linha"><button className="primario pequeno" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</button><button className="pequeno" onClick={() => onFechar()}>Cancelar</button></div>
+    </div>
   )
 }
