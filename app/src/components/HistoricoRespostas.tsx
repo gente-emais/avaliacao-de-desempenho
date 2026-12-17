@@ -9,6 +9,7 @@ interface Linha {
   id: number; grupo: string; bloco: string | null; pergunta: string; tipo: string | null; resposta: string | null
   nota: number | null; classificacao: string | null; ordem: number | null; avaliador_nome: string | null
   rodada: { id: string; nome: string; ano: number; tipo: TipoRodada }
+  avaliado?: { id: string; nome: string } | null
 }
 interface Res { rodada_id: string; faixa_nome: string | null; nota_autoavaliacao: number | null }
 interface Faixa { nome: string; minimo: number; maximo: number }
@@ -50,7 +51,10 @@ const classeDa = (nome: string | null) => (nome ? CLASSE_FAIXA[chave(nome)] ?? '
 interface Item { pergunta: string; classificacao: string | null; evidencia: string | null }
 interface Valor { nome: string; icone: ReactNode; itens: Item[] }
 interface Consolidada { chave: string; bloco: string; pergunta: string; escolha: boolean; opcoes: { rotulo: string; n: number; pct: number }[]; textos: string[]; evidencias: string[] }
-interface Grupo { grupo: string; avaliador: string | null; valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[]; respondentes?: number; consolidadas?: Consolidada[] }
+interface Grupo { grupo: string; avaliador: string | null; valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[]; respondentes?: number; consolidadas?: Consolidada[]
+  time?: { id: string; nome: string; valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[] }[] }
+// O que a pessoa respondeu como gestora sobre cada liderado, consolidado na visão dela
+const TITULO_TIME: Record<TipoRodada, string> = { avaliativo: 'Avaliações que fez do time', feedback: 'Feedbacks que deu ao time', contratacao: 'Contratações que fez do time' }
 
 // Escala de concordância da Mindsight, do pior para o melhor, com a cor de cada resposta
 const CONCORDANCIA: { chave: string; cor: string }[] = [
@@ -129,6 +133,7 @@ function montarGrupo(ls: Linha[]): { valores: Valor[]; outros: { bloco: string; 
 
 export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da Mindsight', rodadaInicial, somenteRodada }: { pessoaId: string; titulo?: string; rodadaInicial?: string; somenteRodada?: boolean }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
+  const [doTime, setDoTime] = useState<Linha[]>([])
   const [res, setRes] = useState<Res[]>([])
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [rodadaSel, setRodadaSel] = useState<string>('')
@@ -143,8 +148,12 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
       supabase.from('resultados').select('rodada_id, faixa_nome, nota_autoavaliacao, rodada:rodadas!inner(status)')
         .eq('pessoa_id', pessoaId).eq('rodada.status', 'historica'),
       supabase.from('faixas_classificacao').select('nome, minimo, maximo').is('rodada_id', null).order('ordem'),
-    ]).then(([h, r, f]) => {
+      supabase.from('historico_respostas')
+        .select('id, grupo, bloco, pergunta, tipo, resposta, nota, classificacao, ordem, avaliador_nome, rodada:rodadas!inner(id, nome, ano, tipo), avaliado:pessoas!historico_respostas_avaliado_id_fkey(id, nome)')
+        .eq('avaliador_id', pessoaId).eq('grupo', 'gestor').neq('avaliado_id', pessoaId).order('id').limit(20000),
+    ]).then(([h, r, f, t]) => {
       setLinhas((h.data as unknown as Linha[]) ?? [])
+      setDoTime((t.data as unknown as Linha[]) ?? [])
       setRes((r.data as unknown as Res[]) ?? [])
       setFaixas((f.data as Faixa[]) ?? [])
     })
@@ -152,9 +161,9 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
 
   const rodadas = useMemo(() => {
     const m = new Map<string, Linha['rodada']>()
-    ;(linhas ?? []).filter((l) => !somenteRodada || l.rodada.id === rodadaInicial).forEach((l) => m.set(l.rodada.id, l.rodada))
+    ;[...(linhas ?? []), ...doTime].filter((l) => !somenteRodada || l.rodada.id === rodadaInicial).forEach((l) => m.set(l.rodada.id, l.rodada))
     return [...m.values()].sort((a, b) => b.ano - a.ano || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo])
-  }, [linhas, somenteRodada, rodadaInicial])
+  }, [linhas, doTime, somenteRodada, rodadaInicial])
   // Abre na rodada escolhida em cima (Meu resultado); a pessoa pode trocar pelas abas
   useEffect(() => { if (rodadaInicial) setRodadaSel(rodadaInicial) }, [rodadaInicial])
   const atual = rodadas.find((r) => r.id === rodadaSel) ?? rodadas[0]
@@ -169,11 +178,21 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
       if (!g.has(k)) g.set(k, { grupo: l.grupo, avaliador: semNome ? null : l.avaliador_nome, ls: [] })
       g.get(k)!.ls.push(l)
     }
-    return [...g.values()].sort((a, b) => ORDEM_GRUPO.indexOf(a.grupo) - ORDEM_GRUPO.indexOf(b.grupo))
+    const proprios: Grupo[] = [...g.values()].sort((a, b) => ORDEM_GRUPO.indexOf(a.grupo) - ORDEM_GRUPO.indexOf(b.grupo))
       .map((x) => ['lider', 'par'].includes(x.grupo) && atual.tipo === 'avaliativo'
         ? { grupo: x.grupo, avaliador: null, valores: [], outros: [], ...consolidar(x.ls) }
         : { grupo: x.grupo, avaliador: x.avaliador, ...montarGrupo(x.ls) })
-  }, [linhas, atual])
+    // Gestor: o que respondeu sobre cada liderado nesta rodada
+    const porPessoa = new Map<string, { id: string; nome: string; ls: Linha[] }>()
+    for (const l of doTime.filter((x) => x.rodada.id === atual.id && x.avaliado)) {
+      const k = l.avaliado!.id
+      if (!porPessoa.has(k)) porPessoa.set(k, { id: k, nome: l.avaliado!.nome, ls: [] })
+      porPessoa.get(k)!.ls.push(l)
+    }
+    if (porPessoa.size) proprios.push({ grupo: 'time', avaliador: null, valores: [], outros: [],
+      time: [...porPessoa.values()].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => ({ id: p.id, nome: p.nome, ...montarGrupo(p.ls) })) })
+    return proprios
+  }, [linhas, doTime, atual])
 
   // Ao trocar de rodada, só o primeiro tipo de avaliação vem aberto (a tela não fica extensa)
   const primeiro = grupos[0] ? `${grupos[0].grupo}|${grupos[0].avaliador}` : ''
@@ -212,12 +231,18 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
         <details key={k} className="hist-grupo" open={abertos.has(k)}
           onToggle={(e) => { const aberto = (e.currentTarget as HTMLDetailsElement).open; setAbertos((a) => { const n = new Set(a); if (aberto) n.add(k); else n.delete(k); return n }) }}>
           <summary>
-            <h3>{TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}</h3>
-            <span className="muted">{g.consolidadas
+            <h3>{g.time ? TITULO_TIME[atual!.tipo] : TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}</h3>
+            <span className="muted">{g.time ? `${g.time.length} ${g.time.length === 1 ? 'pessoa' : 'pessoas'} do time` : g.consolidadas
               ? `${g.respondentes} ${g.respondentes === 1 ? 'resposta' : 'respostas'} · ${g.consolidadas.length} perguntas`
               : <>{g.valores.length ? `${g.valores.length} ${g.valores.length === 1 ? 'valor' : 'valores'}` : ''}{g.valores.length && g.outros.length ? ' · ' : ''}{g.outros.length ? `${g.outros.length} ${g.outros.length === 1 ? 'outro bloco' : 'outros blocos'}` : ''}</>}</span>
           </summary>
           <div className="hist-grupo-corpo">
+          {g.time && g.time.map((p) => (
+            <details key={p.id} className="hist-pessoa">
+              <summary><strong>{p.nome}</strong><span className="muted">{p.valores.length ? `${p.valores.length} ${p.valores.length === 1 ? 'valor' : 'valores'}` : `${p.outros.reduce((t, o) => t + o.linhas.length, 0)} respostas`}</span></summary>
+              <BlocosRespostas valores={p.valores} outros={p.outros} />
+            </details>
+          ))}
           {g.consolidadas && (
             <>
               <p className="muted" style={{ margin: 0 }}>Respostas consolidadas, sem identificar quem respondeu.</p>
@@ -247,38 +272,46 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
               ))}
             </>
           )}
-          {g.valores.length > 0 && (
-            <div className="hist-valores">
-              {g.valores.map((v) => (
-                <details key={v.nome} className="hist-valor" open>
-                  <summary><span className="hist-icone">{v.icone}</span><strong>{v.nome}</strong><span className="hist-qtd">{v.itens.length} {v.itens.length === 1 ? 'pergunta' : 'perguntas'}</span></summary>
-                  {v.itens.map((it, i) => (
-                    <div key={i} className="hist-item">
-                      <div className="hist-pergunta">
-                        <span>{it.pergunta}</span>
-                        {it.classificacao && <span className={`faixa-chip ${classeDa(it.classificacao)}`}>{it.classificacao}</span>}
-                      </div>
-                      {it.evidencia && <blockquote className="hist-evidencia"><span>Evidência</span>{it.evidencia}</blockquote>}
-                    </div>
-                  ))}
-                </details>
-              ))}
-            </div>
-          )}
-          {g.outros.map((o) => (
-            <details key={o.bloco} className="hist-outros" open={g.valores.length === 0}>
-              <summary>{o.bloco}</summary>
-              <dl>
-                {o.linhas.map((l) => (
-                  <div key={l.id}><dt>{l.pergunta}</dt><dd>{l.resposta}</dd></div>
-                ))}
-              </dl>
-            </details>
-          ))}
+          {!g.time && <BlocosRespostas valores={g.valores} outros={g.outros} />}
           </div>
         </details>
         )
       })}
     </section>
+  )
+}
+
+function BlocosRespostas({ valores, outros }: { valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[] }) {
+  return (
+    <>
+            {valores.length > 0 && (
+              <div className="hist-valores">
+                {valores.map((v) => (
+                  <details key={v.nome} className="hist-valor" open>
+                    <summary><span className="hist-icone">{v.icone}</span><strong>{v.nome}</strong><span className="hist-qtd">{v.itens.length} {v.itens.length === 1 ? 'pergunta' : 'perguntas'}</span></summary>
+                    {v.itens.map((it, i) => (
+                      <div key={i} className="hist-item">
+                        <div className="hist-pergunta">
+                          <span>{it.pergunta}</span>
+                          {it.classificacao && <span className={`faixa-chip ${classeDa(it.classificacao)}`}>{it.classificacao}</span>}
+                        </div>
+                        {it.evidencia && <blockquote className="hist-evidencia"><span>Evidência</span>{it.evidencia}</blockquote>}
+                      </div>
+                    ))}
+                  </details>
+                ))}
+              </div>
+            )}
+            {outros.map((o) => (
+              <details key={o.bloco} className="hist-outros" open={valores.length === 0}>
+                <summary>{o.bloco}</summary>
+                <dl>
+                  {o.linhas.map((l) => (
+                    <div key={l.id}><dt>{l.pergunta}</dt><dd>{l.resposta}</dd></div>
+                  ))}
+                </dl>
+              </details>
+            ))}
+    </>
   )
 }
