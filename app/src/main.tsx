@@ -21,6 +21,7 @@ const Acompanhamento = lazy(() => import('./pages/rh/Acompanhamento'))
 const Resultados = lazy(() => import('./pages/rh/Resultados'))
 const Configuracao = lazy(() => import('./pages/rh/Configuracao'))
 const PainelEstrategico = lazy(() => import('./pages/rh/PainelEstrategico'))
+const PdiColaboradores = lazy(() => import('./pages/rh/PdiColaboradores'))
 import Visoes from './pages/Visoes'
 import { opcoesVisao, visaoGuardada } from './lib/visao'
 
@@ -71,6 +72,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="rh/rodadas" element={<Protegido rh><Rodadas /></Protegido>} />
             <Route path="rh/acompanhamento" element={<Protegido rh><Acompanhamento /></Protegido>} />
             <Route path="rh/resultados" element={<Protegido rh><Resultados /></Protegido>} />
+            <Route path="rh/pdi" element={<Protegido rh><PdiColaboradores /></Protegido>} />
             <Route path="rh/estrategico" element={<Navigate to="/rh" replace />} />
             <Route path="rh/configuracao" element={<Protegido rh><Configuracao /></Protegido>} />
           </Route>
