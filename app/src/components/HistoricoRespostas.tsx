@@ -15,7 +15,7 @@ interface Faixa { nome: string; minimo: number; maximo: number }
 
 const ORDEM_TIPO: Record<TipoRodada, number> = { contratacao: 0, avaliativo: 1, feedback: 2 }
 const TITULO_GRUPO: Record<TipoRodada, Record<string, string>> = {
-  avaliativo: { gestor: 'Avaliação do gestor', auto: 'Autoavaliação', lider: 'Avaliação que fez do gestor', par: 'Avaliação de pares', outro: 'Outras respostas' },
+  avaliativo: { gestor: 'Avaliação do gestor', auto: 'Autoavaliação', lider: 'Como o time avaliou como gestor', par: 'Avaliação de pares', outro: 'Outras respostas' },
   feedback: { gestor: 'Feedback do gestor', auto: 'Resposta ao feedback', lider: 'Resposta ao feedback', par: 'Pares', outro: 'Outras respostas' },
   contratacao: { gestor: 'Contratação feita pelo gestor', auto: 'Resposta', lider: 'Resposta', par: 'Pares', outro: 'Outras respostas' },
 }
@@ -37,12 +37,60 @@ const valorDo = (bloco: string | null) => {
 }
 const ehEvidencia = (l: Linha) => /evid[eê]ncia|fatos e dados/i.test(l.pergunta) && (l.tipo ?? '').toLowerCase().includes('aberto')
 const ehEscala = (l: Linha) => (l.tipo ?? '').toLowerCase().includes('escolha')
+// A Mindsight exporta a evidência com a mesma ordem da pergunta (valores) ou logo depois dela (avaliação do gestor):
+// a dona é a pergunta de múltipla escolha do mesmo bloco com a mesma ordem ou, se não houver, a anterior mais próxima.
+function perguntaDona<T extends Linha>(ev: Linha, escalas: T[]): T | undefined {
+  const doBloco = escalas.filter((q) => q.bloco === ev.bloco)
+  return doBloco.find((q) => q.ordem === ev.ordem)
+    ?? doBloco.filter((q) => (q.ordem ?? 0) < (ev.ordem ?? 0)).sort((a, b) => (b.ordem ?? 0) - (a.ordem ?? 0))[0]
+}
 const CLASSE_FAIXA: Record<string, string> = { adesenvolver: 'f1', emdesenvolvimento: 'f2', desenvolvido: 'f3', consolidado: 'f4' }
 const classeDa = (nome: string | null) => (nome ? CLASSE_FAIXA[chave(nome)] ?? 'f0' : 'f0')
 
 interface Item { pergunta: string; classificacao: string | null; evidencia: string | null }
 interface Valor { nome: string; icone: ReactNode; itens: Item[] }
-interface Grupo { grupo: string; avaliador: string | null; valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[] }
+interface Consolidada { chave: string; bloco: string; pergunta: string; escolha: boolean; opcoes: { rotulo: string; n: number; pct: number }[]; textos: string[]; evidencias: string[] }
+interface Grupo { grupo: string; avaliador: string | null; valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[]; respondentes?: number; consolidadas?: Consolidada[] }
+
+// Escala de concordância da Mindsight, do pior para o melhor, com a cor de cada resposta
+const CONCORDANCIA: { chave: string; cor: string }[] = [
+  { chave: 'estousegurodequenao', cor: '#ea7b5e' }, { chave: 'estouseguroquenao', cor: '#ea7b5e' },
+  { chave: 'namaioriadasvezesnao', cor: '#fadb19' }, { chave: 'namaioriadasvezessim', cor: '#4ed8b0' },
+  { chave: 'estouseguroquesim', cor: '#1e756a' }, { chave: 'estousegurodequesim', cor: '#1e756a' },
+  { chave: 'nao', cor: '#ea7b5e' }, { chave: 'sim', cor: '#1e756a' },
+]
+const corOpcao = (rotulo: string) => CONCORDANCIA.find((c) => c.chave === chave(rotulo))?.cor ?? '#415e6d'
+const ordemOpcao = (rotulo: string) => { const i = CONCORDANCIA.findIndex((c) => c.chave === chave(rotulo)); return i < 0 ? 99 : i }
+
+// Avaliação do time sobre o gestor e de pares: sem nomes, consolidado por pergunta
+function consolidar(ls: Linha[]): { respondentes: number; consolidadas: Consolidada[] } {
+  const respondentes = new Set(ls.map((l) => l.avaliador_nome ?? '')).size
+  const mapa = new Map<string, Consolidada>()
+  const ordenadas = [...ls].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || a.id - b.id)
+  // a evidência acompanha a pergunta de múltipla escolha de mesmo bloco e mesma ordem
+  const escalas = ordenadas.filter(ehEscala)
+  for (const l of ordenadas) {
+    if (!l.resposta) continue
+    const q = ehEvidencia(l) ? perguntaDona(l, escalas) : undefined
+    const dona = q ? `${q.bloco ?? ''}|${q.pergunta}` : undefined
+    const k = dona ?? `${l.bloco ?? ''}|${l.pergunta}`
+    if (!mapa.has(k)) mapa.set(k, { chave: k, bloco: (l.bloco ?? '').trim(), pergunta: l.pergunta, escolha: ehEscala(l), opcoes: [], textos: [], evidencias: [] })
+    const c = mapa.get(k)!
+    if (dona) c.evidencias.push(l.resposta)
+    else if (c.escolha) {
+      const o = c.opcoes.find((x) => x.rotulo === l.resposta)
+      if (o) o.n++; else c.opcoes.push({ rotulo: l.resposta, n: 1, pct: 0 })
+    } else c.textos.push(l.resposta)
+  }
+  const lista = [...mapa.values()]
+  lista.forEach((c) => {
+    const total = c.opcoes.reduce((t, o) => t + o.n, 0)
+    c.opcoes.forEach((o) => { o.pct = total ? Math.round((o.n / total) * 1000) / 10 : 0 })
+    c.opcoes.sort((a, b) => ordemOpcao(a.rotulo) - ordemOpcao(b.rotulo))
+  })
+  // múltipla escolha primeiro, depois as abertas (como na Mindsight)
+  return { respondentes, consolidadas: [...lista.filter((c) => c.escolha), ...lista.filter((c) => !c.escolha)] }
+}
 
 function montarGrupo(ls: Linha[]): { valores: Valor[]; outros: { bloco: string; linhas: Linha[] }[] } {
   const valores = new Map<string, Valor>()
@@ -63,7 +111,7 @@ function montarGrupo(ls: Linha[]): { valores: Valor[]; outros: { bloco: string; 
     const evid = linhas.filter(ehEvidencia)
     const usadas = new Set<number>()
     for (const q of escalas) {
-      const e = evid.find((x) => !usadas.has(x.id) && x.ordem === q.ordem)
+      const e = evid.find((x) => !usadas.has(x.id) && perguntaDona(x, escalas)?.id === q.id)
       if (e) usadas.add(e.id)
       alvo.itens.push({ pergunta: q.pergunta, classificacao: q.classificacao ?? q.resposta, evidencia: e?.resposta ?? null })
     }
@@ -115,12 +163,16 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
     if (!atual || !linhas) return []
     const g = new Map<string, { grupo: string; avaliador: string | null; ls: Linha[] }>()
     for (const l of linhas.filter((x) => x.rodada.id === atual.id)) {
-      const k = `${l.grupo}|${l.grupo === 'auto' ? '' : l.avaliador_nome ?? ''}`
-      if (!g.has(k)) g.set(k, { grupo: l.grupo, avaliador: l.grupo === 'auto' ? null : l.avaliador_nome, ls: [] })
+      // autoavaliação, avaliação do time sobre o gestor e pares ficam num bloco só, sem nome de quem respondeu
+      const semNome = ['auto', 'lider', 'par'].includes(l.grupo)
+      const k = `${l.grupo}|${semNome ? '' : l.avaliador_nome ?? ''}`
+      if (!g.has(k)) g.set(k, { grupo: l.grupo, avaliador: semNome ? null : l.avaliador_nome, ls: [] })
       g.get(k)!.ls.push(l)
     }
     return [...g.values()].sort((a, b) => ORDEM_GRUPO.indexOf(a.grupo) - ORDEM_GRUPO.indexOf(b.grupo))
-      .map((x) => ({ grupo: x.grupo, avaliador: x.avaliador, ...montarGrupo(x.ls) }))
+      .map((x) => ['lider', 'par'].includes(x.grupo) && atual.tipo === 'avaliativo'
+        ? { grupo: x.grupo, avaliador: null, valores: [], outros: [], ...consolidar(x.ls) }
+        : { grupo: x.grupo, avaliador: x.avaliador, ...montarGrupo(x.ls) })
   }, [linhas, atual])
 
   // Ao trocar de rodada, só o primeiro tipo de avaliação vem aberto (a tela não fica extensa)
@@ -160,10 +212,41 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
         <details key={k} className="hist-grupo" open={abertos.has(k)}
           onToggle={(e) => { const aberto = (e.currentTarget as HTMLDetailsElement).open; setAbertos((a) => { const n = new Set(a); if (aberto) n.add(k); else n.delete(k); return n }) }}>
           <summary>
-            <h3>{TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}{g.avaliador ? <span className="muted"> · {g.avaliador}</span> : null}</h3>
-            <span className="muted">{g.valores.length ? `${g.valores.length} ${g.valores.length === 1 ? 'valor' : 'valores'}` : ''}{g.valores.length && g.outros.length ? ' · ' : ''}{g.outros.length ? `${g.outros.length} ${g.outros.length === 1 ? 'outro bloco' : 'outros blocos'}` : ''}</span>
+            <h3>{TITULO_GRUPO[atual!.tipo][g.grupo] ?? g.grupo}</h3>
+            <span className="muted">{g.consolidadas
+              ? `${g.respondentes} ${g.respondentes === 1 ? 'resposta' : 'respostas'} · ${g.consolidadas.length} perguntas`
+              : <>{g.valores.length ? `${g.valores.length} ${g.valores.length === 1 ? 'valor' : 'valores'}` : ''}{g.valores.length && g.outros.length ? ' · ' : ''}{g.outros.length ? `${g.outros.length} ${g.outros.length === 1 ? 'outro bloco' : 'outros blocos'}` : ''}</>}</span>
           </summary>
           <div className="hist-grupo-corpo">
+          {g.consolidadas && (
+            <>
+              <p className="muted" style={{ margin: 0 }}>Respostas consolidadas, sem identificar quem respondeu.</p>
+              {g.consolidadas.map((c) => (
+                <details key={c.chave} className="hist-cons" open>
+                  <summary>{c.pergunta}</summary>
+                  {c.escolha ? (
+                    <div className="hist-barras">
+                      {c.opcoes.map((o) => (
+                        <div key={o.rotulo} className="hist-barra">
+                          <span className="hist-barra-rotulo"><i style={{ background: corOpcao(o.rotulo) }} aria-hidden="true" />{o.rotulo}</span>
+                          <span className="hist-barra-trilho"><span style={{ width: `${Math.max(o.pct, 2)}%`, background: corOpcao(o.rotulo) }} /></span>
+                          <strong>{o.pct.toLocaleString('pt-BR')}%</strong>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <ul className="hist-textos">{c.textos.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                  )}
+                  {c.evidencias.length > 0 && (
+                    <div className="hist-cons-evid">
+                      <span>Evidências</span>
+                      <ul className="hist-textos">{c.evidencias.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                    </div>
+                  )}
+                </details>
+              ))}
+            </>
+          )}
           {g.valores.length > 0 && (
             <div className="hist-valores">
               {g.valores.map((v) => (
