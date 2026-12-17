@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import VerMais, { LIMITE } from '../../components/VerMais'
+import Paginacao from '../../components/Paginacao'
 import { useSearchParams } from 'react-router-dom'
 import SeletorRodada from '../../components/SeletorRodada'
 import { supabase, rpc, type Rodada, nomesPorId } from '../../lib/supabase'
@@ -17,11 +18,13 @@ export default function Resultados() {
   const [rodadas, setRodadas] = useState<Rodada[]>([])
   const [res, setRes] = useState<Res[]>([])
   const [verAreas, setVerAreas] = useState(false)
-  const [verPessoas, setVerPessoas] = useState(false)
+  const [pagina, setPagina] = useState(1)
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [filtroFaixa, setFiltroFaixa] = useState('')
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
   const rodadaId = params.get('rodada') ?? ''
+  // trocar de faixa ou de rodada volta para a primeira página
+  useEffect(() => { setPagina(1) }, [filtroFaixa, rodadaId])
   const rodada = rodadas.find((r) => r.id === rodadaId)
 
   useEffect(() => {
@@ -132,7 +135,7 @@ export default function Resultados() {
         </div>
         <div className="tabela-box"><table>
           <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th></tr></thead>
-          <tbody>{lista.slice(0, verPessoas ? undefined : LIMITE).map((r) => (
+          <tbody>{lista.slice((pagina - 1) * LIMITE, pagina * LIMITE).map((r) => (
             <tr key={r.pessoa_id}>
               <td><strong>{r.pessoa?.nome}</strong><div className="muted">{r.pessoa?.area}</div></td>
               <td>{r.pessoa?.gestor?.nome ?? '—'}</td>
@@ -143,7 +146,7 @@ export default function Resultados() {
             </tr>
           ))}</tbody>
         </table></div>
-        <div style={{ padding: '8px 12px 12px' }}><VerMais total={lista.length} aberto={verPessoas} onTrocar={() => setVerPessoas(!verPessoas)} nome="pessoas" /></div>
+        <div style={{ padding: '8px 12px 12px' }}><Paginacao total={lista.length} pagina={pagina} onPagina={setPagina} nome="pessoas" /></div>
       </section>
     </>
   )

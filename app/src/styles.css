@@ -434,3 +434,4 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 .hist-cons-evid > span { display: block; padding: 0 14px 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .hist-cons-evid .hist-textos { padding-bottom: 12px; }
 .ver-mais { align-self: flex-start; }
+.paginacao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
