@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import JornadaAvd from '../../components/JornadaAvd'
 import { Link, useSearchParams } from 'react-router-dom'
 import AbasMeuEspaco from '../../components/AbasMeuEspaco'
 import MinhasRodadas from './MinhasRodadas'
@@ -191,6 +192,7 @@ export default function Inicio({ visao = 'colaborador' }: { visao?: 'colaborador
       {!gestor && <AbasMeuEspaco />}
       {aba === 'contratacao' || aba === 'avaliativo' || aba === 'feedback' ? <MinhasRodadas tipo={aba} /> : carregando ? <div className="card"><p>Carregando…</p></div> : <>
         {msg && <div className="aviso info">{msg}</div>}
+        {!gestor && eu && <JornadaAvd pessoaId={eu.id} />}
         {blocos.map((p) => <Bloco key={p.tipo} tipo={p.tipo} nome={p.nome} />)}
 
         {!gestor && <div className="grade" style={{ ['--min' as string]: '340px' }}>

@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { STATUS, iniciais, umAceite } from '../../lib/format'
 import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
 import HistoricoRespostas from '../../components/HistoricoRespostas'
+import { carregarJornada, type Jornada } from '../../components/JornadaAvd'
 
 interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: string; avaliador_id: string; rodada: { id: string; nome: string; tipo: TipoRodada; status: string }; aceite: { aceito_em: string } | { aceito_em: string }[] | null }
 interface Res { pessoa_id: string; nota_final: number | null; faixa_nome: string | null; rodada: { nome: string } }
@@ -17,6 +18,7 @@ export default function Equipe() {
   const [avs, setAvs] = useState<Av[]>([])
   const [res, setRes] = useState<Res[]>([])
   // rodadas abertas em que a pessoa está fora por elegibilidade (menos de 6 meses no ano)
+  const [jornada, setJornada] = useState<Record<string, Jornada>>({})
   const [fora, setFora] = useState<{ pessoa_id: string; motivo_inelegivel: string | null; rodada: { nome: string; tipo: TipoRodada } }[]>([])
   const [perfis, setPerfis] = useState<Record<number, string>>({})
   const [ver, setVer] = useState<{ rodada: string; pessoa: string; nome: string } | null>(null)
@@ -39,6 +41,7 @@ export default function Equipe() {
           .in('pessoa_id', ids).eq('aprovado', false).eq('rodada.status', 'aberta'),
       ])
       setFora((fe.data as unknown as typeof fora) ?? [])
+      setJornada(await carregarJornada(ids))
       setAvs((a.data as unknown as Av[]) ?? [])
       setRes((r.data as unknown as Res[]) ?? [])
       setPerfis(Object.fromEntries(((pf.data as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome])))
@@ -77,6 +80,10 @@ export default function Equipe() {
                 {fora.filter((f) => f.pessoa_id === p.id).map((f) => (
                   <Linha key={f.rodada.nome} k={TIPO_CURTO[f.rodada.tipo]} v="Não elegível nesta rodada" c="neutro" t={f.motivo_inelegivel ?? undefined} />
                 ))}
+                {jornada[p.id]?.ultimo_feedback_ano != null && (
+                  <Linha k={`PDI ${jornada[p.id].pdi_ano}`} v={jornada[p.id].objetivos_pdi ? `Montado (${jornada[p.id].objetivos_pdi})` : 'Recomendado'} c={jornada[p.id].objetivos_pdi ? 'ok' : 'pend'}
+                    t={jornada[p.id].objetivos_pdi ? undefined : `Opcional: a partir do feedback de ${jornada[p.id].ultimo_feedback_ano}`} />
+                )}
                 {ultimo && <Linha k="Último resultado" v={ultimo.faixa_nome ?? '—'} c="neutro" />}
                 {!minhas.length && !auto.length && !ultimo && !fora.some((f) => f.pessoa_id === p.id) && <Linha k="Rodadas" v="Nenhuma aberta" c="neutro" />}
               </dl>

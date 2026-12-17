@@ -435,3 +435,11 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 .hist-cons-evid .hist-textos { padding-bottom: 12px; }
 .ver-mais { align-self: flex-start; }
 .paginacao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Jornada AVD */
+.jornada { gap: 12px; }
+.jornada-passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; counter-reset: passo; }
+.jornada-passo { counter-increment: passo; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px 12px 10px 40px; border: 1px solid var(--borda); border-radius: 10px; position: relative; min-width: 0; }
+.jornada-passo::before { content: counter(passo); position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border-radius: 50%; background: var(--gelo, #e0e9fc); color: var(--texto); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.jornada-passo.destaque { border-color: var(--verde-escuro, #1e756a); box-shadow: 0 0 0 1px var(--verde-escuro, #1e756a) inset; }
+.jornada-nome { font-weight: 600; color: var(--texto); font-size: 14px; }
