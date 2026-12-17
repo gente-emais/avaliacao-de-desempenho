@@ -42,6 +42,8 @@ export default function PainelEstrategico() {
   const [area, setArea] = useState('')
   const [gestor, setGestor] = useState('')
   const [det, setDet] = useState<Detalhe | null>(null)
+  const [verAreas, setVerAreas] = useState(false)
+  const [verAlertas, setVerAlertas] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -147,10 +149,11 @@ export default function PainelEstrategico() {
               <h3>Faixas por área · {c.porArea.ano}</h3>
               <div className="tabela-box"><table>
                 <thead><tr><th>Área</th>{d.faixas.map((f) => <th key={f.nome} className="c">{f.nome}</th>)}</tr></thead>
-                <tbody>{c.porArea.linhas.map((l) => (
+                <tbody>{[...c.porArea.linhas].sort((a, b) => b.n.reduce((t, x) => t + x, 0) - a.n.reduce((t, x) => t + x, 0)).slice(0, verAreas ? undefined : LIMITE).map((l) => (
                   <tr key={l.area} className="clicavel" onClick={() => abrir(l.detalhe)}><td>{l.area}</td>{l.n.map((n, i) => <td key={i} className="c">{n}</td>)}</tr>
                 ))}</tbody>
               </table></div>
+              <VerMais total={c.porArea.linhas.length} aberto={verAreas} onTrocar={() => setVerAreas(!verAreas)} nome="áreas" />
             </>
           )}
         </section>
@@ -189,11 +192,12 @@ export default function PainelEstrategico() {
         <section className="card">
           <h2>Pontos de atenção</h2>
           {c.alertas.length === 0 && <p className="em-dia">✓ Nenhum ponto de atenção com os filtros atuais.</p>}
-          {c.alertas.map((a, i) => (
+          {c.alertas.slice(0, verAlertas ? undefined : LIMITE).map((a, i) => (
             <button key={i} className="alerta" onClick={() => abrir(a.detalhe)}>
               <span className={`tag t${a.nivel}`}>{a.tag}</span><span>{a.texto}</span>
             </button>
           ))}
+          <VerMais total={c.alertas.length} aberto={verAlertas} onTrocar={() => setVerAlertas(!verAlertas)} nome="pontos de atenção" />
         </section>
       </div>
 
@@ -216,6 +220,7 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
     (!b || l.some((x) => semAcento(x).includes(b))) &&
     Object.entries(filtros).every(([j, v]) => !v || String(l[Number(j)] ?? '') === v))
   const filtrando = !!b || Object.values(filtros).some(Boolean)
+  const [verTodas, setVerTodas] = useState(false)
   return (
     <div className="gaveta-fundo" onClick={onFechar}>
       <aside className="gaveta" role="dialog" aria-modal="true" aria-label={det.titulo} onClick={(e) => e.stopPropagation()}>
@@ -240,12 +245,24 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
         <div className="tabela-box"><table>
           <thead><tr>{det.colunas.map((x) => <th key={x}>{x}</th>)}</tr></thead>
           <tbody>
-            {linhas.map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{x}</td>)}</tr>)}
+            {linhas.slice(0, verTodas ? undefined : LIMITE).map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{x}</td>)}</tr>)}
             {linhas.length === 0 && <tr><td colSpan={det.colunas.length} className="muted">Nada encontrado com esses filtros.</td></tr>}
           </tbody>
         </table></div>
+        <VerMais total={linhas.length} aberto={verTodas} onTrocar={() => setVerTodas(!verTodas)} nome="linhas" />
       </aside>
     </div>
+  )
+}
+
+// Listas e rankings mostram no máximo 10 itens; "Ver todos" abre a lista inteira
+const LIMITE = 10
+function VerMais({ total, aberto, onTrocar, nome }: { total: number; aberto: boolean; onTrocar: () => void; nome: string }) {
+  if (total <= LIMITE) return null
+  return (
+    <button type="button" className="pequeno ver-mais" onClick={onTrocar} aria-expanded={aberto}>
+      {aberto ? 'Ver menos' : `Ver todos (${total} ${nome})`}
+    </button>
   )
 }
 
