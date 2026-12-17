@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, type Rodada } from '../../lib/supabase'
-import { baixarCsv, primeiroNome } from '../../lib/format'
+import { baixarCsv } from '../../lib/format'
 import { LIMITE } from '../../components/VerMais'
 import Paginacao from '../../components/Paginacao'
 import HistoricoRespostas from '../../components/HistoricoRespostas'
@@ -42,10 +42,9 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
       const rs = (resp as { avaliado_id: string; grupo: string }[]) ?? []
       const ids = [...new Set(ps.map((p) => p.gestor_id).filter(Boolean))] as string[]
       const nomes: Record<string, string> = {}
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data } = await supabase.from('pessoas').select('id, nome').in('id', ids.slice(i, i + 200))
-        ;((data as { id: string; nome: string }[]) ?? []).forEach((g) => { nomes[g.id] = g.nome })
-      }
+      const lotes = []
+      for (let i = 0; i < ids.length; i += 150) lotes.push(supabase.from('pessoas').select('id, nome').in('id', ids.slice(i, i + 150)))
+      ;(await Promise.all(lotes)).forEach(({ data }) => ((data as { id: string; nome: string }[]) ?? []).forEach((g) => { nomes[g.id] = g.nome }))
       const tem = (id: string, g: string) => rs.some((r) => r.avaliado_id === id && r.grupo === g)
       setLinhas(ps.map((p) => ({
         pessoa_id: p.pessoa_id, nome: p.nome, area: p.area, cargo: p.cargo, gestor: p.gestor_id ? nomes[p.gestor_id] ?? null : null,
@@ -125,7 +124,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
         <div className="gaveta-fundo" onClick={() => setVer(null)}>
           <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Respostas de ${ver.nome}`} onClick={(e) => e.stopPropagation()}>
             <div className="linha entre">
-              <div><div className="migalha">{rodada.nome}</div><h2>{ver.nome}</h2><span className="muted">{[ver.cargo, ver.area, ver.gestor && `gestor: ${primeiroNome(ver.gestor)}`].filter(Boolean).join(' · ')}</span></div>
+              <div><div className="migalha">{rodada.nome}</div><h2>{ver.nome}</h2><span className="muted">{[ver.cargo, ver.area, ver.gestor && `gestor: ${ver.gestor}`].filter(Boolean).join(' · ')}</span></div>
               <button className="pequeno" onClick={() => setVer(null)}>Fechar</button>
             </div>
             <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="O que foi registrado" rodadaInicial={rodada.id} somenteRodada />
