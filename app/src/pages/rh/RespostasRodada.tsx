@@ -4,8 +4,7 @@ import { baixarCsv } from '../../lib/format'
 import { LIMITE } from '../../components/VerMais'
 import Paginacao from '../../components/Paginacao'
 import HistoricoRespostas from '../../components/HistoricoRespostas'
-import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
-import { useAuth } from '../../lib/auth'
+import RespostasRodadaPessoa from '../../components/RespostasRodadaPessoa'
 
 // Rodadas sem nota (Contratação de Desempenho e Ciclo de Feedback): consulta, colaborador por colaborador,
 // do que foi registrado. Nas rodadas históricas (Mindsight) abre as respostas importadas; nas rodadas
@@ -19,7 +18,6 @@ const ROTULOS = {
 } as const
 
 export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
-  const { ehAdmin } = useAuth()
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
   const [busca, setBusca] = useState('')
   const [area, setArea] = useState('')
@@ -123,19 +121,18 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
         <div style={{ padding: '8px 12px 12px' }}><Paginacao total={lista.length} pagina={pagina} onPagina={setPagina} nome="pessoas" /></div>
       </section>
 
-      {ver && historica && (
+      {ver && (
         <div className="gaveta-fundo" onClick={() => setVer(null)}>
           <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Respostas de ${ver.nome}`} onClick={(e) => e.stopPropagation()}>
             <div className="linha entre">
               <div><div className="migalha">{rodada.nome}</div><h2>{ver.nome}</h2><span className="muted">{[ver.cargo, ver.area, ver.gestor && `gestor: ${ver.gestor}`].filter(Boolean).join(' · ')}</span></div>
               <button className="pequeno" onClick={() => setVer(null)}>Fechar</button>
             </div>
-            <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="O que foi registrado" rodadaInicial={rodada.id} somenteRodada />
+            {historica
+              ? <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="O que foi registrado" rodadaInicial={rodada.id} somenteRodada />
+              : <RespostasRodadaPessoa key={ver.pessoa_id} rodadaId={rodada.id} tipo={rodada.tipo} pessoaId={ver.pessoa_id} />}
           </aside>
         </div>
-      )}
-      {ver && !historica && (
-        <AvaliacoesPessoa rodadaId={rodada.id} pessoaId={ver.pessoa_id} nome={ver.nome} podeAgir={ehAdmin} onFechar={() => setVer(null)} />
       )}
     </>
   )

@@ -3,6 +3,7 @@ import VerMais, { LIMITE } from '../../components/VerMais'
 import Paginacao from '../../components/Paginacao'
 import HistoricoRespostas from '../../components/HistoricoRespostas'
 import RespostasRodada from './RespostasRodada'
+import RespostasRodadaPessoa from '../../components/RespostasRodadaPessoa'
 import { useSearchParams } from 'react-router-dom'
 import SeletorRodada from '../../components/SeletorRodada'
 import { supabase, rpc, type Rodada, nomesPorId } from '../../lib/supabase'
@@ -150,7 +151,7 @@ export default function Resultados() {
           <h2>Resultado por pessoa {filtroFaixa && <span className="pill info">{filtroFaixa}</span>}</h2>
         </div>
         <div className="tabela-box"><table>
-          <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th>{rodada?.status === 'historica' && <th />}</tr></thead>
+          <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th><th /></tr></thead>
           <tbody>{lista.slice((pagina - 1) * LIMITE, pagina * LIMITE).map((r) => (
             <tr key={r.pessoa_id}>
               <td><strong>{r.pessoa?.nome}</strong><div className="muted">{r.pessoa?.area}</div></td>
@@ -159,7 +160,7 @@ export default function Resultados() {
               <td><span className="pill ok">{r.faixa_nome}</span></td>
               <td style={{ textAlign: 'right' }} className="muted">{nota(r.nota_autoavaliacao)}</td>
               <td className="muted">{Number(r.nota_calculada) !== Number(r.nota_final) ? `Ajustada ${nota(r.nota_calculada)} → ${nota(r.nota_final)}` : 'Mantida'}</td>
-              {rodada?.status === 'historica' && <td style={{ textAlign: 'right' }}><button className="pequeno" onClick={() => setVer(r)}>Ver respostas</button></td>}
+              <td style={{ textAlign: 'right' }}><button className="pequeno" style={{ whiteSpace: 'nowrap' }} onClick={() => setVer(r)}>Ver respostas</button></td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -172,7 +173,9 @@ export default function Resultados() {
               <div><div className="migalha">{rodada.nome}</div><h2>{ver.pessoa?.nome}</h2><span className="muted">{[ver.pessoa?.area, ver.pessoa?.gestor?.nome && `gestor: ${ver.pessoa.gestor.nome}`].filter(Boolean).join(' · ')}</span></div>
               <button className="pequeno" onClick={() => setVer(null)}>Fechar</button>
             </div>
-            <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="Respostas do ciclo" rodadaInicial={rodada.id} somenteRodada />
+            {rodada.status === 'historica'
+              ? <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="Respostas do ciclo" rodadaInicial={rodada.id} somenteRodada />
+              : <RespostasRodadaPessoa key={ver.pessoa_id} rodadaId={rodada.id} tipo={rodada.tipo} pessoaId={ver.pessoa_id} />}
           </aside>
         </div>
       )}

@@ -472,3 +472,17 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 .hist-pessoa > summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; align-items: center; list-style: none; }
 .hist-pessoa > summary::-webkit-details-marker { display: none; }
 .hist-pessoa[open] > summary { margin-bottom: 8px; }
+.hist-respostas { margin: 0; display: grid; gap: 10px; }
+.hist-respostas dt { font-weight: 600; font-size: 13px; }
+.hist-respostas dd { margin: 4px 0 0; white-space: pre-wrap; }
+
+/* Organograma */
+.org-arvore, .org-filhos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.org-filhos { margin: 6px 0 0 22px; padding-left: 14px; border-left: 2px solid var(--borda); }
+.org-cartao { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; }
+.org-cartao.gestor { background: var(--branco, #f3f7ff); }
+.org-cartao.destaque { border-color: var(--verde-escuro, #1e756a); box-shadow: 0 0 0 1px var(--verde-escuro, #1e756a) inset; }
+.org-info { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+.org-info .muted { font-size: 12px; }
+.org-seta { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 6px; font-size: 14px; display: grid; place-items: center; }
+.org-seta.vazio { border: 0; color: var(--muted); background: none; }

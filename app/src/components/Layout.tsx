@@ -71,6 +71,7 @@ export default function Layout() {
               <NavLink to="/rh/acompanhamento">Status das avaliações</NavLink>
               <NavLink to="/rh/pdi">PDI dos colaboradores</NavLink>
               <NavLink to="/rh/pessoas">Base de colaboradores</NavLink>
+              <NavLink to="/rh/organograma">Organograma</NavLink>
               {ehAdmin && <NavLink to="/rh/configuracao">Configuração</NavLink>}
             </nav>
           )}
