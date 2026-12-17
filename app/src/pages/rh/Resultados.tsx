@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import VerMais, { LIMITE } from '../../components/VerMais'
 import Paginacao from '../../components/Paginacao'
+import HistoricoRespostas from '../../components/HistoricoRespostas'
+import RespostasRodada from './RespostasRodada'
 import { useSearchParams } from 'react-router-dom'
 import SeletorRodada from '../../components/SeletorRodada'
 import { supabase, rpc, type Rodada, nomesPorId } from '../../lib/supabase'
@@ -19,6 +21,7 @@ export default function Resultados() {
   const [res, setRes] = useState<Res[]>([])
   const [verAreas, setVerAreas] = useState(false)
   const [pagina, setPagina] = useState(1)
+  const [ver, setVer] = useState<Res | null>(null)
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [filtroFaixa, setFiltroFaixa] = useState('')
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
@@ -28,15 +31,16 @@ export default function Resultados() {
   const rodada = rodadas.find((r) => r.id === rodadaId)
 
   useEffect(() => {
-    supabase.from('rodadas').select('*').eq('tipo', 'avaliativo').neq('status', 'rascunho').order('ano', { ascending: false }).order('criado_em', { ascending: false }).then(({ data }) => {
+    supabase.from('rodadas').select('*').neq('status', 'rascunho').order('ano', { ascending: false }).order('criado_em', { ascending: false }).then(({ data }) => {
       const l = (data as Rodada[]) ?? []
       setRodadas(l)
-      if (!rodadaId && l[0]) setParams({ rodada: l[0].id })
+      const inicial = l.find((r) => r.tipo === 'avaliativo') ?? l[0]
+      if (!rodadaId && inicial) setParams({ rodada: inicial.id })
     })
   }, [])
 
   async function carregar() {
-    if (!rodadaId) return
+    if (!rodadaId || (rodada && rodada.tipo !== 'avaliativo')) return
     const [{ data: r }, { data: f }, { data: rl }] = await Promise.all([
       supabase.from('resultados').select('pessoa_id, nota_calculada, nota_final, nota_autoavaliacao, faixa_nome, pessoa:pessoas(nome, area, gestor_id)').eq('rodada_id', rodadaId),
       supabase.from('faixas_classificacao').select('nome, minimo, maximo, ordem').eq('rodada_id', rodadaId).order('ordem'),
@@ -49,7 +53,7 @@ export default function Resultados() {
     setFaixas((f as Faixa[]) ?? [])
     if (rl) setRodadas((x) => x.map((y) => (y.id === rodadaId ? (rl as Rodada) : y)))
   }
-  useEffect(() => { carregar() }, [rodadaId])
+  useEffect(() => { carregar() }, [rodadaId, rodada?.tipo])
 
   async function acao(fn: 'calcular_resultados' | 'liberar_resultados') {
     if (fn === 'liberar_resultados' && !confirmar()) return
@@ -75,6 +79,20 @@ export default function Resultados() {
     ])
   }
 
+  const seletor = (
+    <section className="card" style={{ padding: '16px 20px' }}>
+      <SeletorRodada rodadas={rodadas} valor={rodadaId} onChange={(id) => setParams({ rodada: id })} />
+    </section>
+  )
+  // Contratação de Desempenho e Ciclo de Feedback não têm nota: a tela vira consulta das respostas por colaborador
+  if (rodada && rodada.tipo !== 'avaliativo') return (
+    <>
+      <div className="cabecalho"><div><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></div></div>
+      {seletor}
+      <RespostasRodada key={rodada.id} rodada={rodada} />
+    </>
+  )
+
   return (
     <>
       <div className="cabecalho">
@@ -86,9 +104,7 @@ export default function Resultados() {
         </div>
       </div>
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
-      <section className="card" style={{ padding: '16px 20px' }}>
-        <SeletorRodada rodadas={rodadas} valor={rodadaId} onChange={(id) => setParams({ rodada: id })} tipos={['avaliativo']} />
-      </section>
+      {seletor}
       {rodada?.somente_leitura && <div className="aviso neutro">Rodada histórica migrada da Mindsight: somente leitura, com a escala e as faixas originais.</div>}
       {rodada?.resultado_liberado_em && <div className="aviso ok">Devolutivas liberadas em {dataHora(rodada.resultado_liberado_em)}.</div>}
 
@@ -134,7 +150,7 @@ export default function Resultados() {
           <h2>Resultado por pessoa {filtroFaixa && <span className="pill info">{filtroFaixa}</span>}</h2>
         </div>
         <div className="tabela-box"><table>
-          <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th></tr></thead>
+          <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th>{rodada?.status === 'historica' && <th />}</tr></thead>
           <tbody>{lista.slice((pagina - 1) * LIMITE, pagina * LIMITE).map((r) => (
             <tr key={r.pessoa_id}>
               <td><strong>{r.pessoa?.nome}</strong><div className="muted">{r.pessoa?.area}</div></td>
@@ -143,11 +159,23 @@ export default function Resultados() {
               <td><span className="pill ok">{r.faixa_nome}</span></td>
               <td style={{ textAlign: 'right' }} className="muted">{nota(r.nota_autoavaliacao)}</td>
               <td className="muted">{Number(r.nota_calculada) !== Number(r.nota_final) ? `Ajustada ${nota(r.nota_calculada)} → ${nota(r.nota_final)}` : 'Mantida'}</td>
+              {rodada?.status === 'historica' && <td style={{ textAlign: 'right' }}><button className="pequeno" onClick={() => setVer(r)}>Ver respostas</button></td>}
             </tr>
           ))}</tbody>
         </table></div>
         <div style={{ padding: '8px 12px 12px' }}><Paginacao total={lista.length} pagina={pagina} onPagina={setPagina} nome="pessoas" /></div>
       </section>
+      {ver && rodada && (
+        <div className="gaveta-fundo" onClick={() => setVer(null)}>
+          <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Respostas de ${ver.pessoa?.nome ?? ''}`} onClick={(e) => e.stopPropagation()}>
+            <div className="linha entre">
+              <div><div className="migalha">{rodada.nome}</div><h2>{ver.pessoa?.nome}</h2><span className="muted">{[ver.pessoa?.area, ver.pessoa?.gestor?.nome && `gestor: ${ver.pessoa.gestor.nome}`].filter(Boolean).join(' · ')}</span></div>
+              <button className="pequeno" onClick={() => setVer(null)}>Fechar</button>
+            </div>
+            <HistoricoRespostas key={ver.pessoa_id} pessoaId={ver.pessoa_id} titulo="Respostas do ciclo" rodadaInicial={rodada.id} somenteRodada />
+          </aside>
+        </div>
+      )}
     </>
   )
 }

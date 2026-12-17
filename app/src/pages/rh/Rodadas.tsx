@@ -234,7 +234,7 @@ export default function Rodadas() {
                   <div className="acoes">
                     {r.status === 'rascunho' && <button className="primario pequeno" onClick={() => abrirRodada(r.id)}>Abrir rodada</button>}
                     {r.status !== 'rascunho' && r.status !== 'historica' && <Link className="botao pequeno" to={`/rh/acompanhamento?rodada=${r.id}`}>Status</Link>}
-                    {r.tipo === 'avaliativo' && r.status !== 'rascunho' && <Link className="botao pequeno" to={`/rh/resultados?rodada=${r.id}`}>Resultados</Link>}
+                    {r.status !== 'rascunho' && <Link className="botao pequeno" to={`/rh/resultados?rodada=${r.id}`}>{r.tipo === 'avaliativo' ? 'Resultados' : 'Respostas'}</Link>}
                     {r.status === 'aberta' && atual && ord.indexOf(atual) < ord.length - 1 && <button className="pequeno" onClick={() => avancarEtapa(r)}>Fechar etapa</button>}
                     {r.status === 'aberta' && <button className="pequeno" onClick={() => encerrarRodada(r)}>Encerrar rodada</button>}
                     {r.status === 'encerrada' && <button className="primario pequeno" onClick={() => reabrirRodada(r)}>Reabrir rodada</button>}

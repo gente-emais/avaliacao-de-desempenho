@@ -127,7 +127,7 @@ function montarGrupo(ls: Linha[]): { valores: Valor[]; outros: { bloco: string; 
   }
 }
 
-export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da Mindsight', rodadaInicial }: { pessoaId: string; titulo?: string; rodadaInicial?: string }) {
+export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da Mindsight', rodadaInicial, somenteRodada }: { pessoaId: string; titulo?: string; rodadaInicial?: string; somenteRodada?: boolean }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
   const [res, setRes] = useState<Res[]>([])
   const [faixas, setFaixas] = useState<Faixa[]>([])
@@ -152,9 +152,9 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
 
   const rodadas = useMemo(() => {
     const m = new Map<string, Linha['rodada']>()
-    ;(linhas ?? []).forEach((l) => m.set(l.rodada.id, l.rodada))
+    ;(linhas ?? []).filter((l) => !somenteRodada || l.rodada.id === rodadaInicial).forEach((l) => m.set(l.rodada.id, l.rodada))
     return [...m.values()].sort((a, b) => b.ano - a.ano || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo])
-  }, [linhas])
+  }, [linhas, somenteRodada, rodadaInicial])
   // Abre na rodada escolhida em cima (Meu resultado); a pessoa pode trocar pelas abas
   useEffect(() => { if (rodadaInicial) setRodadaSel(rodadaInicial) }, [rodadaInicial])
   const atual = rodadas.find((r) => r.id === rodadaSel) ?? rodadas[0]
@@ -180,7 +180,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   useEffect(() => { setAbertos(primeiro ? new Set([primeiro]) : new Set()) }, [atual?.id, primeiro])
 
   if (linhas === null) return <section className="card"><h2>{titulo}</h2><p className="muted">Carregando…</p></section>
-  if (!rodadas.length) return null
+  if (!rodadas.length) return somenteRodada ? <section className="card"><h2>{titulo}</h2><p className="muted">Nada registrado para esta pessoa nesta rodada.</p></section> : null
   const resultado = atual ? res.find((r) => r.rodada_id === atual.id) : undefined
   const faixaAuto = resultado?.nota_autoavaliacao != null
     ? faixas.find((f) => Number(resultado.nota_autoavaliacao) >= Number(f.minimo) && Number(resultado.nota_autoavaliacao) <= Number(f.maximo))?.nome ?? null
@@ -189,11 +189,11 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   return (
     <section className="card" id="historico-respostas">
       <h2>{titulo}</h2>
-      <div className="seg" role="tablist" aria-label="Rodada">
+      {rodadas.length > 1 && <div className="seg" role="tablist" aria-label="Rodada">
         {rodadas.map((r) => (
           <button key={r.id} type="button" role="tab" aria-selected={r.id === atual?.id} onClick={() => setRodadaSel(r.id)}>{r.nome}</button>
         ))}
-      </div>
+      </div>}
       {atual?.tipo === 'avaliativo' && (
         <div className="hist-resumo">
           <div><span className="muted">Classificação final</span>{resultado?.faixa_nome ? <span className={`faixa-chip grande ${classeDa(resultado.faixa_nome)}`}>{resultado.faixa_nome}</span> : <span className="faixa-chip f0">Sem avaliação do gestor nesse ciclo</span>}</div>
