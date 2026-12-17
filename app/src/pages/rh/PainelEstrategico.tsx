@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import VerMais, { LIMITE } from '../../components/VerMais'
+import { LIMITE } from '../../components/VerMais'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 import { rpc } from '../../lib/supabase'
 import { baixarCsv, data } from '../../lib/format'
 import LembreteBackup from '../../components/LembreteBackup'
@@ -63,8 +64,9 @@ export default function PainelEstrategico() {
   const [area, setArea] = useState('')
   const [gestor, setGestor] = useState('')
   const [det, setDet] = useState<Detalhe | null>(null)
-  const [verAreas, setVerAreas] = useState(false)
-  const [verAlertas, setVerAlertas] = useState(false)
+  const [pgAreas, setPgAreas] = useState(1)
+  const [pgAlertas, setPgAlertas] = useState(1)
+  useEffect(() => { setPgAreas(1); setPgAlertas(1) }, [ano, area, gestor])
   const raiz = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -170,11 +172,11 @@ export default function PainelEstrategico() {
               <h3>Faixas por área · {c.porArea.ano}</h3>
               <div className="tabela-box"><table>
                 <thead><tr><th>Área</th>{d.faixas.map((f) => <th key={f.nome} className="c">{f.nome}</th>)}</tr></thead>
-                <tbody>{[...c.porArea.linhas].sort((a, b) => b.n.reduce((t, x) => t + x, 0) - a.n.reduce((t, x) => t + x, 0)).slice(0, verAreas ? undefined : LIMITE).map((l) => (
+                <tbody>{[...c.porArea.linhas].sort((a, b) => b.n.reduce((t, x) => t + x, 0) - a.n.reduce((t, x) => t + x, 0)).slice((pgAreas - 1) * LIMITE, pgAreas * LIMITE).map((l) => (
                   <tr key={l.area} className="clicavel" onClick={() => abrir(l.detalhe)}><td>{l.area}</td>{l.n.map((n, i) => <td key={i} className="c">{n}</td>)}</tr>
                 ))}</tbody>
               </table></div>
-              <VerMais total={c.porArea.linhas.length} aberto={verAreas} onTrocar={() => setVerAreas(!verAreas)} nome="áreas" />
+              <Paginacao total={c.porArea.linhas.length} pagina={pgAreas} onPagina={setPgAreas} nome="áreas" />
             </>
           )}
         </section>
@@ -217,12 +219,12 @@ export default function PainelEstrategico() {
         <section className="card">
           <h2>Pontos de atenção</h2>
           {c.alertas.length === 0 && <p className="em-dia">✓ Nenhum ponto de atenção com os filtros atuais.</p>}
-          {c.alertas.slice(0, verAlertas ? undefined : LIMITE).map((a, i) => (
+          {c.alertas.slice((pgAlertas - 1) * LIMITE, pgAlertas * LIMITE).map((a, i) => (
             <button key={i} className="alerta" onClick={() => abrir(a.detalhe)}>
               <span className={`tag t${a.nivel}`}>{a.tag}</span><span>{a.texto}</span>
             </button>
           ))}
-          <VerMais total={c.alertas.length} aberto={verAlertas} onTrocar={() => setVerAlertas(!verAlertas)} nome="pontos de atenção" />
+          <Paginacao total={c.alertas.length} pagina={pgAlertas} onPagina={setPgAlertas} nome="pontos de atenção" />
         </section>
       </div>
 
@@ -245,7 +247,7 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
     (!b || l.some((x) => semAcento(x).includes(b))) &&
     Object.entries(filtros).every(([j, v]) => !v || String(l[Number(j)] ?? '') === v))
   const filtrando = !!b || Object.values(filtros).some(Boolean)
-  const [verTodas, setVerTodas] = useState(false)
+  const pag = usePagina(linhas, [busca, JSON.stringify(filtros)])
   return (
     <div className="gaveta-fundo" onClick={onFechar}>
       <aside className="gaveta" role="dialog" aria-modal="true" aria-label={det.titulo} onClick={(e) => e.stopPropagation()}>
@@ -276,11 +278,11 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
         <div className="tabela-box"><table>
           <thead><tr>{det.colunas.map((x) => <th key={x}>{x}</th>)}</tr></thead>
           <tbody>
-            {linhas.slice(0, verTodas ? undefined : LIMITE).map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{x}</td>)}</tr>)}
+            {pag.fatia.map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{x}</td>)}</tr>)}
             {linhas.length === 0 && <tr><td colSpan={det.colunas.length} className="muted">Nada encontrado com esses filtros.</td></tr>}
           </tbody>
         </table></div>
-        <VerMais total={linhas.length} aberto={verTodas} onTrocar={() => setVerTodas(!verTodas)} nome="linhas" />
+        <Paginacao total={linhas.length} pagina={pag.pagina} onPagina={pag.setPagina} nome="linhas" />
       </aside>
     </div>
   )

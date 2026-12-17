@@ -1,4 +1,5 @@
 import ComoFunciona, { type Explicacao } from '../../components/ComoFunciona'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 import { useEffect, useState, type FormEvent } from 'react'
 import AbasMeuEspaco from '../../components/AbasMeuEspaco'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -106,6 +107,7 @@ export default function Pdi() {
   const horasFeitas = objs.filter((o) => o.status === 'concluido').reduce((s, o) => s + Number(o.carga_horaria ?? 0), 0)
   const tarefas = objs.flatMap((o) => o.tarefas)
 
+  const pagTime = usePagina(pessoas, [pessoas.length])
   return (
     <>
       <div className="cabecalho">
@@ -129,7 +131,7 @@ export default function Pdi() {
             <button type="button" className={`pdi-pessoa${alvo === eu?.id ? ' sel' : ''}`} onClick={() => setAlvo(eu!.id)}>
               <strong>Meu PDI</strong>
             </button>
-            {pessoas.map((p) => {
+            {pagTime.fatia.map((p) => {
               const r = resumoEquipe[p.id]
               return (
                 <button key={p.id} type="button" className={`pdi-pessoa${alvo === p.id ? ' sel' : ''}`} onClick={() => setAlvo(p.id)}>
@@ -139,6 +141,7 @@ export default function Pdi() {
               )
             })}
           </div>
+          <Paginacao total={pessoas.length} pagina={pagTime.pagina} onPagina={pagTime.setPagina} nome="pessoas" />
         </section>
       )}
       {anosPdi.length > 0 && (

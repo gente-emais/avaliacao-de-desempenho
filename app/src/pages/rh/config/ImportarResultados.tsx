@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Paginacao, { usePagina } from '../../../components/Paginacao'
 import * as XLSX from 'xlsx'
 import { supabase, rpc } from '../../../lib/supabase'
 import ImportarMindsight, { ehExportacaoMindsight } from './ImportarMindsight'
@@ -118,6 +119,8 @@ export default function ImportarResultados() {
   if (detalhada && linhasBrutas.length) {
     return <ImportarMindsight key={arquivo} arquivo={arquivo} linhas={linhasBrutas} onTrocar={() => { setDetalhada(false); setLinhasBrutas([]); setColunas([]); setArquivo('') }} />
   }
+  const pagDiv = usePagina(previa?.divergentes ?? [], [previa])
+  const pagErr = usePagina(previa?.erros ?? [], [previa])
   return (
     <>
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
@@ -196,16 +199,20 @@ export default function ImportarResultados() {
                   </div>
                   <div className="tabela-box"><table style={{ minWidth: 520 }}>
                     <thead><tr><th>Linha</th><th>Nome</th><th>Nota</th><th>Faixa do de/para</th><th>Faixa pela nota</th></tr></thead>
-                    <tbody>{previa.divergentes!.map((d) => <tr key={d.linha}><td>{d.linha + 1}</td><td>{d.nome}</td><td>{virgula(d.nota)}</td><td>{d.faixa}</td><td><strong>{d.pela_nota}</strong></td></tr>)}</tbody>
+                    <tbody>{pagDiv.fatia.map((d) => <tr key={d.linha}><td>{d.linha + 1}</td><td>{d.nome}</td><td>{virgula(d.nota)}</td><td>{d.faixa}</td><td><strong>{d.pela_nota}</strong></td></tr>)}</tbody>
                   </table></div>
+                  <Paginacao total={previa.divergentes!.length} pagina={pagDiv.pagina} onPagina={pagDiv.setPagina} nome="pessoas" />
                 </>
               )}
               {previa.divergentes?.length === 0 && <div className="aviso ok">Todas as notas batem com a régua de faixas.</div>}
               {previa.erros.length > 0 && (
                 <div className="tabela-box"><table style={{ minWidth: 480 }}>
                   <thead><tr><th>Linha</th><th>Nome</th><th>Erro</th></tr></thead>
-                  <tbody>{previa.erros.map((e) => <tr key={e.linha}><td>{e.linha + 1}</td><td>{e.nome}</td><td>{e.erro}</td></tr>)}</tbody>
+                  <tbody>{pagErr.fatia.map((e) => <tr key={e.linha}><td>{e.linha + 1}</td><td>{e.nome}</td><td>{e.erro}</td></tr>)}</tbody>
                 </table></div>
+              )}
+              {previa.erros.length > 0 && (
+                <Paginacao total={previa.erros.length} pagina={pagErr.pagina} onPagina={pagErr.setPagina} nome="linhas com erro" />
               )}
               <div className="linha"><button className="primario" disabled={!previa.validas || previa.rodada_existente} onClick={importar}>Importar {previa.validas} resultados</button></div>
             </>

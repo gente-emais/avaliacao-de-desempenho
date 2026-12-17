@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { STATUS, baixarCsv, umAceite } from '../../lib/format'
 import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
 import SeletorRodada from '../../components/SeletorRodada'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 
 // Status das avaliações (Visão Gente e Gestão): uma linha por participante da rodada; clique abre quem avalia quem.
 interface Part { pessoa_id: string; nome: string; area: string | null; cargo: string | null; perfil_id: number | null; gestor_id: string | null; gestor_secundario_id: string | null; acesso_assistido: boolean; aprovado: boolean; motivo_inelegivel: string | null }
@@ -80,6 +81,7 @@ export default function Acompanhamento() {
     (situacao === 't' || (situacao === 'ne' ? !l.aprovado : situacao === 'p' ? l.pend > 0 : l.pend === 0 && l.aprovado)) &&
     (!gestor || l.gestor_id === gestor) && (!area || l.area === area) && (!perfil || String(l.perfil_id) === perfil) &&
     (!busca || normal(`${l.nome} ${emails[l.pessoa_id] ?? ''} ${l.cargo ?? ''}`).includes(normal(busca))))
+  const pag = usePagina(filtradas, [situacao, gestor, area, perfil, busca, rodadaId])
 
   async function lembrar(alvos: typeof linhas) {
     const hoje = new Date().toISOString().slice(0, 10)
@@ -130,7 +132,7 @@ export default function Acompanhamento() {
       <section className="card" style={{ padding: 8 }}>
         <div className="tabela-box"><table style={{ minWidth: 860 }}>
           <thead><tr><th>Participante</th><th>Gestor</th><th>Gestor secundário</th><th>Perfil</th><th className="c">Avaliações</th><th>Pendências</th></tr></thead>
-          <tbody>{filtradas.map((l) => (
+          <tbody>{pag.fatia.map((l) => (
             <tr key={l.pessoa_id} className="clicavel" onClick={() => mudar('pessoa', l.pessoa_id)}>
               <td><button className="link-nome" onClick={(e) => { e.stopPropagation(); mudar('pessoa', l.pessoa_id) }}>{l.nome}</button><div className="muted">{emails[l.pessoa_id] || (l.acesso_assistido ? 'preenchimento assistido' : '—')}</div></td>
               <td>{nomes[l.gestor_id ?? ''] ?? '—'}</td>
@@ -143,7 +145,8 @@ export default function Acompanhamento() {
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="muted" style={{ padding: '8px 12px' }}>Mostrando {filtradas.length} de {linhas.length}. Clique no participante para ver quem avalia quem.</p>
+        <div style={{ padding: '8px 12px' }}><Paginacao total={filtradas.length} pagina={pag.pagina} onPagina={pag.setPagina} nome="participantes" /></div>
+        <p className="muted" style={{ padding: '0 12px 8px' }}>{filtradas.length} de {linhas.length} no filtro. Clique no participante para ver quem avalia quem.</p>
       </section>
 
       {pessoaSel && rodadaId && (

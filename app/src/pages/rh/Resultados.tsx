@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import VerMais, { LIMITE } from '../../components/VerMais'
+import { LIMITE } from '../../components/VerMais'
 import Paginacao from '../../components/Paginacao'
 import HistoricoRespostas from '../../components/HistoricoRespostas'
 import RespostasRodada from './RespostasRodada'
@@ -20,7 +20,7 @@ export default function Resultados() {
   const [params, setParams] = useSearchParams()
   const [rodadas, setRodadas] = useState<Rodada[]>([])
   const [res, setRes] = useState<Res[]>([])
-  const [verAreas, setVerAreas] = useState(false)
+  const [pgAreas, setPgAreas] = useState(1)
   const [pagina, setPagina] = useState(1)
   const [ver, setVer] = useState<Res | null>(null)
   const [faixas, setFaixas] = useState<Faixa[]>([])
@@ -28,7 +28,7 @@ export default function Resultados() {
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
   const rodadaId = params.get('rodada') ?? ''
   // trocar de faixa ou de rodada volta para a primeira página
-  useEffect(() => { setPagina(1) }, [filtroFaixa, rodadaId])
+  useEffect(() => { setPagina(1); setPgAreas(1) }, [filtroFaixa, rodadaId])
   const rodada = rodadas.find((r) => r.id === rodadaId)
 
   useEffect(() => {
@@ -135,14 +135,14 @@ export default function Resultados() {
         </section>
         <section className="card">
           <h2>Média por área</h2>
-          {porArea.slice(0, verAreas ? undefined : LIMITE).map((a) => (
+          {porArea.slice((pgAreas - 1) * LIMITE, pgAreas * LIMITE).map((a) => (
             <div key={a.area} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 48px', gap: 12, alignItems: 'center', fontSize: 14 }}>
               <span>{a.area} <span className="muted">· {a.n}</span></span>
               <div className="barra" style={{ height: 12 }}><div style={{ width: `${(a.media / 4) * 100}%`, background: 'var(--verde-escuro-2)' }} /></div>
               <strong style={{ textAlign: 'right' }}>{nota(a.media)}</strong>
             </div>
           ))}
-          <VerMais total={porArea.length} aberto={verAreas} onTrocar={() => setVerAreas(!verAreas)} nome="áreas" />
+          <Paginacao total={porArea.length} pagina={pgAreas} onPagina={setPgAreas} nome="áreas" />
         </section>
       </div>
 

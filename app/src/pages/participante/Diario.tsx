@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, nomesPorId, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
@@ -113,6 +114,7 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
     if (error) setMsg({ t: error.message, c: 'erro' }); else carregar()
   }
 
+  const pagTime = usePagina(time ?? [], [time?.length])
   return (
     <>
       <div className="cabecalho">
@@ -123,13 +125,14 @@ export default function Diario({ equipe = false }: { equipe?: boolean }) {
         <section className="card">
           <h2>Escolha a pessoa</h2>
           <div className="pdi-equipe">
-            {time.map((p) => (
+            {pagTime.fatia.map((p) => (
               <button key={p.id} type="button" className={`pdi-pessoa${alvo === p.id ? ' sel' : ''}`} aria-pressed={alvo === p.id} onClick={() => escolher(p.id)}>
                 <strong>{p.nome}</strong>
                 <span className="muted">{contagem[p.id] ? `${contagem[p.id]} ${contagem[p.id] === 1 ? 'registro seu' : 'registros seus'} em ${new Date().getFullYear()}` : `Nenhum registro seu em ${new Date().getFullYear()}`}</span>
               </button>
             ))}
           </div>
+          <Paginacao total={time.length} pagina={pagTime.pagina} onPagina={pagTime.setPagina} nome="pessoas" />
         </section>
       )}
       {alvo && <>

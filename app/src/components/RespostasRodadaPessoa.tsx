@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, type Grupo, type StatusAvaliacao, type TipoRodada } from '../lib/supabase'
 import { STATUS } from '../lib/format'
+import Paginacao, { usePagina } from './Paginacao'
 
 // Respostas de uma pessoa numa rodada do sistema (não histórica): o que foi registrado sobre ela e,
 // quando ela é gestora, o que ela registrou sobre cada pessoa do time. Só leitura; mostra a classificação, nunca a nota.
@@ -36,6 +37,8 @@ export default function RespostasRodadaPessoa({ rodadaId, tipo, pessoaId }: { ro
 
   const sobre = useMemo(() => (avs ?? []).filter((a) => a.avaliado_id === pessoaId).sort((a, b) => ORDEM.indexOf(a.grupo) - ORDEM.indexOf(b.grupo)), [avs, pessoaId])
   const time = useMemo(() => (avs ?? []).filter((a) => a.avaliado_id !== pessoaId).sort((a, b) => (a.avaliado?.nome ?? '').localeCompare(b.avaliado?.nome ?? '')), [avs, pessoaId])
+
+  const pagTime = usePagina(time, [rodadaId, pessoaId])
 
   if (avs === null) return <section className="card"><p className="muted">Carregando…</p></section>
 
@@ -81,12 +84,13 @@ export default function RespostasRodadaPessoa({ rodadaId, tipo, pessoaId }: { ro
         <details className="hist-grupo">
           <summary><h3>{TITULO_TIME[tipo]}</h3><span className="muted">{time.length} {time.length === 1 ? 'pessoa' : 'pessoas'} do time · {time.filter((a) => a.status === 'enviada' || a.status === 'concluida').length} registradas</span></summary>
           <div className="hist-grupo-corpo">
-            {time.map((a) => (
+            {pagTime.fatia.map((a) => (
               <details key={a.id} className="hist-pessoa">
                 <summary><strong>{a.avaliado?.nome}</strong><span className={`pill ${STATUS[a.status].classe}`}>{STATUS[a.status].rotulo}</span></summary>
                 {corpo(a)}
               </details>
             ))}
+            <Paginacao total={time.length} pagina={pagTime.pagina} onPagina={pagTime.setPagina} nome="pessoas do time" />
           </div>
         </details>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 import * as XLSX from 'xlsx'
 import { useNavigate } from 'react-router-dom'
 import { supabase, rpc, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
@@ -145,6 +146,8 @@ export default function Pessoas() {
       && (!b || normal(`${p.nome} ${p.email ?? ''} ${p.cargo ?? ''} ${p.cpf_mascarado}`).includes(b)))
   }, [base, busca, fArea, fPerfil, fGestor, fSit, fKpi])
   const todosMarcados = filtrada.length > 0 && filtrada.every((p) => sel.has(p.id))
+  const pag = usePagina(filtrada, [busca, fArea, fPerfil, fGestor, fSit, fKpi])
+  const pagPrevia = usePagina(previa?.linhas ?? [], [previa])
   const marcar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   async function emMassa(campo: 'gestor_id' | 'perfil_id' | 'ativo', valor: string | number | boolean | null) {
@@ -246,11 +249,12 @@ export default function Pessoas() {
           <h2>O que vai mudar</h2>
           <div className="tabela-box"><table>
             <thead><tr><th>Situação</th><th>Linha</th><th>Colaborador</th><th>CPF</th><th>O que o sistema encontrou</th></tr></thead>
-            <tbody>{previa.linhas.map((l, i) => (
+            <tbody>{pagPrevia.fatia.map((l, i) => (
               <tr key={i}><td><span className={`pill ${SITUACAO[l.situacao]?.[1]}`}>{SITUACAO[l.situacao]?.[0] ?? l.situacao}</span></td>
                 <td>{l.linha || '—'}</td><td><strong>{l.nome}</strong></td><td className="muted">{l.cpf}</td><td>{l.mensagem ?? (l.situacao === 'novo' ? 'Pessoa nova' : 'Dados atualizados')}</td></tr>
             ))}</tbody>
           </table></div>
+          <Paginacao total={previa.linhas.length} pagina={pagPrevia.pagina} onPagina={pagPrevia.setPagina} nome="linhas" />
         </section>
       )}
 
@@ -290,10 +294,10 @@ export default function Pessoas() {
       <section className="card" style={{ padding: 8 }}>
         <div className="tabela-box" style={{ overflow: 'visible' }}><table className="tabela-base">
           <thead><tr>
-            {ehAdmin && <th style={{ width: 36 }}><input type="checkbox" aria-label="Marcar todos" checked={todosMarcados} onChange={() => setSel(todosMarcados ? new Set() : new Set(filtrada.map((p) => p.id)))} style={{ minHeight: 0, width: 18, height: 18 }} /></th>}
+            {ehAdmin && <th style={{ width: 36 }}><input type="checkbox" aria-label={`Marcar todos os ${filtrada.length} do filtro`} title={`Marcar todos os ${filtrada.length} do filtro`} checked={todosMarcados} onChange={() => setSel(todosMarcados ? new Set() : new Set(filtrada.map((p) => p.id)))} style={{ minHeight: 0, width: 18, height: 18 }} /></th>}
             <th>Colaborador</th><th>Gestores</th><th>Cargo e área</th><th>Perfil (nível)</th><th>Marcadores</th>{ehAdmin && <th></th>}
           </tr></thead>
-          <tbody>{filtrada.map((p) => (
+          <tbody>{pag.fatia.map((p) => (
             <tr key={p.id} style={{ opacity: p.ativo ? 1 : 0.6 }}>
               {ehAdmin && <td><input type="checkbox" aria-label={`Marcar ${p.nome}`} checked={sel.has(p.id)} onChange={() => marcar(p.id)} style={{ minHeight: 0, width: 18, height: 18 }} /></td>}
               <td>{ehAdmin ? <button className="link-nome" onClick={() => { setEditar(p); window.scrollTo({ top: 0 }) }}>{p.nome}</button> : <strong>{p.nome}</strong>}
@@ -327,7 +331,8 @@ export default function Pessoas() {
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="muted" style={{ padding: '8px 12px' }}>{filtrada.length} {filtrada.length === 1 ? 'colaborador' : 'colaboradores'}{ehAdmin ? ' · clique no nome para editar o cadastro' : ''}</p>
+        <div style={{ padding: '8px 12px' }}><Paginacao total={filtrada.length} pagina={pag.pagina} onPagina={pag.setPagina} nome={filtrada.length === 1 ? 'colaborador' : 'colaboradores'} /></div>
+        <p className="muted" style={{ padding: '0 12px 8px' }}>{filtrada.length} {filtrada.length === 1 ? 'colaborador' : 'colaboradores'}{ehAdmin ? ' · clique no nome para editar o cadastro' : ''}</p>
       </section>
 
       {historico && (

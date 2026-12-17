@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, rpc } from '../../../lib/supabase'
+import Paginacao, { usePagina } from '../../../components/Paginacao'
 import { useAuth } from '../../../lib/auth'
 
 interface Config { ativo: boolean; email_teste: string | null; link_site: string; atualizado_em: string }
@@ -65,6 +66,7 @@ export default function Avisos() {
     catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) }
   }
 
+  const pagHist = usePagina(hist?.itens ?? [], [hist])
   if (!cfg) return <section className="card" style={{ marginTop: 16 }}><p>Carregando…</p></section>
   const modoTeste = !!cfg.email_teste?.trim()
   const situacao = cfg.ativo ? (modoTeste ? ['Ligado em modo teste', 'pend'] : ['Ligado', 'ok']) : (modoTeste ? ['Só modo teste', 'pend'] : ['Desligado', 'neutro'])
@@ -144,7 +146,7 @@ export default function Avisos() {
         {!hist?.itens.length ? <p className="muted">Nenhum aviso nos últimos 30 dias.</p> : (
           <div className="tabela-box"><table>
             <thead><tr><th>Criado em</th><th>Aviso</th><th>Para</th><th>Assunto</th><th>Situação</th></tr></thead>
-            <tbody>{hist.itens.map((i) => (
+            <tbody>{pagHist.fatia.map((i) => (
               <tr key={i.id}>
                 <td>{quando(i.criado_em)}</td>
                 <td>{modelos.find((m) => m.tipo === i.tipo)?.nome ?? i.tipo}</td>
@@ -157,6 +159,7 @@ export default function Avisos() {
             ))}</tbody>
           </table></div>
         )}
+        {hist && <Paginacao total={hist.itens.length} pagina={pagHist.pagina} onPagina={pagHist.setPagina} nome="avisos" />}
       </section>
     </>
   )

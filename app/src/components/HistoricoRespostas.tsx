@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase, type TipoRodada } from '../lib/supabase'
 import { ICONES } from './Icones'
+import Paginacao from './Paginacao'
+import { LIMITE } from './VerMais'
 
 // Respostas das rodadas históricas (Mindsight) de uma pessoa. O banco só devolve o que quem está vendo pode ver:
 // a pessoa e os gestores dela veem a autoavaliação e a avaliação do gestor; o RH vê tudo.
@@ -138,6 +140,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [rodadaSel, setRodadaSel] = useState<string>('')
   const [abertos, setAbertos] = useState<Set<string>>(new Set())
+  const [pgTime, setPgTime] = useState(1)
 
   useEffect(() => {
     setLinhas(null)
@@ -196,7 +199,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
 
   // Ao trocar de rodada, só o primeiro tipo de avaliação vem aberto (a tela não fica extensa)
   const primeiro = grupos[0] ? `${grupos[0].grupo}|${grupos[0].avaliador}` : ''
-  useEffect(() => { setAbertos(primeiro ? new Set([primeiro]) : new Set()) }, [atual?.id, primeiro])
+  useEffect(() => { setAbertos(primeiro ? new Set([primeiro]) : new Set()); setPgTime(1) }, [atual?.id, primeiro])
 
   if (linhas === null) return <section className="card"><h2>{titulo}</h2><p className="muted">Carregando…</p></section>
   if (!rodadas.length) return somenteRodada ? <section className="card"><h2>{titulo}</h2><p className="muted">Nada registrado para esta pessoa nesta rodada.</p></section> : null
@@ -237,12 +240,13 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
               : <>{g.valores.length ? `${g.valores.length} ${g.valores.length === 1 ? 'valor' : 'valores'}` : ''}{g.valores.length && g.outros.length ? ' · ' : ''}{g.outros.length ? `${g.outros.length} ${g.outros.length === 1 ? 'outro bloco' : 'outros blocos'}` : ''}</>}</span>
           </summary>
           <div className="hist-grupo-corpo">
-          {g.time && g.time.map((p) => (
+          {g.time && g.time.slice((pgTime - 1) * LIMITE, pgTime * LIMITE).map((p) => (
             <details key={p.id} className="hist-pessoa">
               <summary><strong>{p.nome}</strong><span className="muted">{p.valores.length ? `${p.valores.length} ${p.valores.length === 1 ? 'valor' : 'valores'}` : `${p.outros.reduce((t, o) => t + o.linhas.length, 0)} respostas`}</span></summary>
               <BlocosRespostas valores={p.valores} outros={p.outros} />
             </details>
           ))}
+          {g.time && <Paginacao total={g.time.length} pagina={pgTime} onPagina={setPgTime} nome="pessoas do time" />}
           {g.consolidadas && (
             <>
               <p className="muted" style={{ margin: 0 }}>Respostas consolidadas, sem identificar quem respondeu.</p>

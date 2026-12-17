@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 // Paginação de 10 em 10: Anterior, números das páginas e Próxima
 import { LIMITE } from './VerMais'
 
@@ -23,4 +24,14 @@ export default function Paginacao({ total, pagina, onPagina, nome = 'itens' }: {
       </div>
     </nav>
   )
+}
+
+// Página atual de uma lista (10 por página). Volta para a 1 quando os filtros mudam ou a lista encolhe.
+export function usePagina<T>(lista: T[], filtros: unknown[] = []) {
+  const [pagina, setPagina] = useState(1)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setPagina(1) }, filtros)
+  const ultima = Math.max(1, Math.ceil(lista.length / LIMITE))
+  const atual = Math.min(pagina, ultima)
+  return { pagina: atual, setPagina, fatia: lista.slice((atual - 1) * LIMITE, atual * LIMITE) }
 }

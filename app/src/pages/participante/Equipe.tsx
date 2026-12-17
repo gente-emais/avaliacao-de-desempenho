@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Paginacao, { usePagina } from '../../components/Paginacao'
 import { Link } from 'react-router-dom'
 import { supabase, PESSOA_COLS, type Pessoa, type Grupo, type StatusAvaliacao, type TipoRodada } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
@@ -48,6 +49,7 @@ export default function Equipe() {
     })()
   }, [eu?.id])
 
+  const pagTime = usePagina(time, [time.length])
   return (
     <>
       <div className="cabecalho">
@@ -55,7 +57,7 @@ export default function Equipe() {
         <span className="muted">{time.length} liderados · tudo de cada pessoa num cartão</span>
       </div>
       <div className="grade" style={{ ['--min' as string]: '300px' }}>
-        {time.map((p) => {
+        {pagTime.fatia.map((p) => {
           const minhas = avs.filter((a) => a.avaliado_id === p.id && a.grupo === 'gestor' && a.avaliador_id === eu?.id)
           const auto = avs.filter((a) => a.avaliado_id === p.id && a.grupo === 'auto')
           const ultimo = res.find((r) => r.pessoa_id === p.id)
@@ -100,6 +102,7 @@ export default function Equipe() {
           )
         })}
       </div>
+      <Paginacao total={time.length} pagina={pagTime.pagina} onPagina={pagTime.setPagina} nome="pessoas" />
       {hist && (
         <div className="gaveta-fundo" onClick={() => setHist(null)}>
           <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Histórico de ${hist.nome}`} onClick={(e) => e.stopPropagation()}>
