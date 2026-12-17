@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import VerMais, { LIMITE } from '../../components/VerMais'
 import { useSearchParams } from 'react-router-dom'
 import SeletorRodada from '../../components/SeletorRodada'
 import { supabase, rpc, type Rodada, nomesPorId } from '../../lib/supabase'
@@ -15,6 +16,8 @@ export default function Resultados() {
   const [params, setParams] = useSearchParams()
   const [rodadas, setRodadas] = useState<Rodada[]>([])
   const [res, setRes] = useState<Res[]>([])
+  const [verAreas, setVerAreas] = useState(false)
+  const [verPessoas, setVerPessoas] = useState(false)
   const [faixas, setFaixas] = useState<Faixa[]>([])
   const [filtroFaixa, setFiltroFaixa] = useState('')
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
@@ -112,13 +115,14 @@ export default function Resultados() {
         </section>
         <section className="card">
           <h2>Média por área</h2>
-          {porArea.map((a) => (
+          {porArea.slice(0, verAreas ? undefined : LIMITE).map((a) => (
             <div key={a.area} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 48px', gap: 12, alignItems: 'center', fontSize: 14 }}>
               <span>{a.area} <span className="muted">· {a.n}</span></span>
               <div className="barra" style={{ height: 12 }}><div style={{ width: `${(a.media / 4) * 100}%`, background: 'var(--verde-escuro-2)' }} /></div>
               <strong style={{ textAlign: 'right' }}>{nota(a.media)}</strong>
             </div>
           ))}
+          <VerMais total={porArea.length} aberto={verAreas} onTrocar={() => setVerAreas(!verAreas)} nome="áreas" />
         </section>
       </div>
 
@@ -128,7 +132,7 @@ export default function Resultados() {
         </div>
         <div className="tabela-box"><table>
           <thead><tr><th>Colaborador</th><th>Gestor</th><th style={{ textAlign: 'right' }}>Nota final</th><th>Faixa</th><th style={{ textAlign: 'right' }}>Autoavaliação</th><th>Revisão</th></tr></thead>
-          <tbody>{lista.map((r) => (
+          <tbody>{lista.slice(0, verPessoas ? undefined : LIMITE).map((r) => (
             <tr key={r.pessoa_id}>
               <td><strong>{r.pessoa?.nome}</strong><div className="muted">{r.pessoa?.area}</div></td>
               <td>{r.pessoa?.gestor?.nome ?? '—'}</td>
@@ -139,6 +143,7 @@ export default function Resultados() {
             </tr>
           ))}</tbody>
         </table></div>
+        <div style={{ padding: '8px 12px 12px' }}><VerMais total={lista.length} aberto={verPessoas} onTrocar={() => setVerPessoas(!verPessoas)} nome="pessoas" /></div>
       </section>
     </>
   )

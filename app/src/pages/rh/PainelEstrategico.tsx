@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import VerMais, { LIMITE } from '../../components/VerMais'
 import { rpc } from '../../lib/supabase'
 import { baixarCsv, data } from '../../lib/format'
 import LembreteBackup from '../../components/LembreteBackup'
@@ -252,17 +253,6 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
         <VerMais total={linhas.length} aberto={verTodas} onTrocar={() => setVerTodas(!verTodas)} nome="linhas" />
       </aside>
     </div>
-  )
-}
-
-// Listas e rankings mostram no máximo 10 itens; "Ver todos" abre a lista inteira
-const LIMITE = 10
-function VerMais({ total, aberto, onTrocar, nome }: { total: number; aberto: boolean; onTrocar: () => void; nome: string }) {
-  if (total <= LIMITE) return null
-  return (
-    <button type="button" className="pequeno ver-mais" onClick={onTrocar} aria-expanded={aberto}>
-      {aberto ? 'Ver menos' : `Ver todos (${total} ${nome})`}
-    </button>
   )
 }
 
