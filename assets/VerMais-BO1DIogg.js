@@ -1,1 +1,0 @@
-import{j as o}from"./index-CuhT1WQp.js";const t=10;function a({total:e,aberto:n,onTrocar:r,nome:s}){return e<=t?null:o.jsx("button",{type:"button",className:"pequeno ver-mais",onClick:r,"aria-expanded":n,children:n?"Ver menos":`Ver todos (${e} ${s})`})}export{t as L,a as V};
