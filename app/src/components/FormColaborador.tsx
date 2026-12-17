@@ -44,6 +44,7 @@ export default function FormColaborador({ pessoa, pessoas, perfis, onFechar, onS
     }
     if (dados.gestor_id === p!.id) return onErro('A pessoa não pode ser gestora de si mesma.')
     const mudou = dados.perfil_id !== p!.perfil_id || dados.gestor_id !== p!.gestor_id || dados.acesso_assistido !== p!.acesso_assistido
+      || (dados.data_admissao ?? null) !== (p!.data_admissao ?? null)
     const { error } = await supabase.from('pessoas').update(dados).eq('id', p!.id)
     if (error) return onErro(mensagemErro(error))
     let extra = ''

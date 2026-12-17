@@ -16,6 +16,8 @@ export default function Equipe() {
   const [time, setTime] = useState<Pessoa[]>([])
   const [avs, setAvs] = useState<Av[]>([])
   const [res, setRes] = useState<Res[]>([])
+  // rodadas abertas em que a pessoa está fora por elegibilidade (menos de 6 meses no ano)
+  const [fora, setFora] = useState<{ pessoa_id: string; motivo_inelegivel: string | null; rodada: { nome: string; tipo: TipoRodada } }[]>([])
   const [perfis, setPerfis] = useState<Record<number, string>>({})
   const [ver, setVer] = useState<{ rodada: string; pessoa: string; nome: string } | null>(null)
   const [hist, setHist] = useState<{ id: string; nome: string } | null>(null)
@@ -28,12 +30,15 @@ export default function Equipe() {
       setTime(pessoas)
       const ids = pessoas.map((x) => x.id)
       if (!ids.length) return
-      const [a, r, pf] = await Promise.all([
+      const [a, r, pf, fe] = await Promise.all([
         supabase.from('avaliacoes').select('id, grupo, status, avaliado_id, avaliador_id, rodada:rodadas!inner(id, nome, tipo, status), aceite:aceites(aceito_em)')
           .in('avaliado_id', ids).eq('rodada.status', 'aberta').neq('status', 'cancelada'),
         supabase.from('resultados').select('pessoa_id, nota_final, faixa_nome, rodada:rodadas(nome)').in('pessoa_id', ids).order('calculado_em', { ascending: false }),
         supabase.from('perfis').select('id, nome'),
+        supabase.from('rodada_participantes').select('pessoa_id, motivo_inelegivel, rodada:rodadas!inner(nome, tipo, status)')
+          .in('pessoa_id', ids).eq('aprovado', false).eq('rodada.status', 'aberta'),
       ])
+      setFora((fe.data as unknown as typeof fora) ?? [])
       setAvs((a.data as unknown as Av[]) ?? [])
       setRes((r.data as unknown as Res[]) ?? [])
       setPerfis(Object.fromEntries(((pf.data as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome])))
@@ -69,8 +74,11 @@ export default function Equipe() {
                     c={a.rodada.tipo === 'contratacao' && a.status === 'concluida' && !umAceite(a.aceite) ? 'pend' : STATUS[a.status].classe} />
                 ))}
                 {auto.map((a) => <Linha key={a.id} k={a.rodada.tipo === 'feedback' ? 'Resposta ao feedback' : 'Autoavaliação'} v={STATUS[a.status].rotulo} c={STATUS[a.status].classe} />)}
+                {fora.filter((f) => f.pessoa_id === p.id).map((f) => (
+                  <Linha key={f.rodada.nome} k={TIPO_CURTO[f.rodada.tipo]} v="Não elegível nesta rodada" c="neutro" t={f.motivo_inelegivel ?? undefined} />
+                ))}
                 {ultimo && <Linha k="Último resultado" v={ultimo.faixa_nome ?? '—'} c="neutro" />}
-                {!minhas.length && !auto.length && !ultimo && <Linha k="Rodadas" v="Nenhuma aberta" c="neutro" />}
+                {!minhas.length && !auto.length && !ultimo && !fora.some((f) => f.pessoa_id === p.id) && <Linha k="Rodadas" v="Nenhuma aberta" c="neutro" />}
               </dl>
               <Link className="botao acao-equipe" to={`/gestor/diario?pessoa=${p.id}`}>Diário de bordo</Link>
               <Link className="botao acao-equipe" to={`/pdi?pessoa=${p.id}`}>PDI</Link>
@@ -99,6 +107,6 @@ export default function Equipe() {
   )
 }
 
-function Linha({ k, v, c }: { k: string; v: string; c: string }) {
-  return (<><dt className="muted">{k}</dt><dd style={{ margin: 0, textAlign: 'right' }}><span className={`pill ${c}`}>{v}</span></dd></>)
+function Linha({ k, v, c, t }: { k: string; v: string; c: string; t?: string }) {
+  return (<><dt className="muted">{k}</dt><dd style={{ margin: 0, textAlign: 'right' }}><span className={`pill ${c}`} title={t}>{v}</span>{t && <div className="muted" style={{ fontSize: 11 }}>{t}</div>}</dd></>)
 }

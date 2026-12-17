@@ -7,7 +7,7 @@ import AvaliacoesPessoa from '../../components/AvaliacoesPessoa'
 import SeletorRodada from '../../components/SeletorRodada'
 
 // Status das avaliações (Visão Gente e Gestão): uma linha por participante da rodada; clique abre quem avalia quem.
-interface Part { pessoa_id: string; nome: string; area: string | null; cargo: string | null; perfil_id: number | null; gestor_id: string | null; gestor_secundario_id: string | null; acesso_assistido: boolean }
+interface Part { pessoa_id: string; nome: string; area: string | null; cargo: string | null; perfil_id: number | null; gestor_id: string | null; gestor_secundario_id: string | null; acesso_assistido: boolean; aprovado: boolean; motivo_inelegivel: string | null }
 interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: string; avaliador_id: string; aceite: { aceito_em: string } | { aceito_em: string }[] | null }
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -53,7 +53,7 @@ export default function Acompanhamento() {
   async function carregar() {
     if (!rodadaId) return
     const [{ data: p }, { data: a }] = await Promise.all([
-      supabase.from('rodada_participantes').select('pessoa_id, nome, area, cargo, perfil_id, gestor_id, gestor_secundario_id, acesso_assistido').eq('rodada_id', rodadaId).order('nome'),
+      supabase.from('rodada_participantes').select('pessoa_id, nome, area, cargo, perfil_id, gestor_id, gestor_secundario_id, acesso_assistido, aprovado, motivo_inelegivel').eq('rodada_id', rodadaId).order('nome'),
       supabase.from('avaliacoes').select('id, grupo, status, avaliado_id, avaliador_id, aceite:aceites(aceito_em)').eq('rodada_id', rodadaId).neq('status', 'cancelada'),
     ])
     const lp = (p as Part[]) ?? []
@@ -77,7 +77,7 @@ export default function Acompanhamento() {
   const gestores = useMemo(() => [...new Set(parts.map((p) => p.gestor_id).filter(Boolean))].map((g) => ({ id: g as string, nome: nomes[g as string] ?? '—' })).sort((a, b) => a.nome.localeCompare(b.nome)), [parts, nomes])
   const areas = useMemo(() => [...new Set(parts.map((p) => p.area).filter(Boolean))].sort() as string[], [parts])
   const filtradas = linhas.filter((l) =>
-    (situacao === 't' || (situacao === 'p' ? l.pend > 0 : l.pend === 0)) &&
+    (situacao === 't' || (situacao === 'ne' ? !l.aprovado : situacao === 'p' ? l.pend > 0 : l.pend === 0 && l.aprovado)) &&
     (!gestor || l.gestor_id === gestor) && (!area || l.area === area) && (!perfil || String(l.perfil_id) === perfil) &&
     (!busca || normal(`${l.nome} ${emails[l.pessoa_id] ?? ''} ${l.cargo ?? ''}`).includes(normal(busca))))
 
@@ -102,11 +102,12 @@ export default function Acompanhamento() {
   }
 
   const comPend = linhas.filter((l) => l.pend > 0).length
+  const naoEleg = parts.filter((p) => !p.aprovado).length
   return (
     <>
       <div className="cabecalho">
         <div><div className="migalha">Visão Gente e Gestão</div><h1>Status das avaliações</h1>
-          {rodada && <span className="muted">{parts.length} participantes · {comPend} com pendência</span>}</div>
+          {rodada && <span className="muted">{parts.length - naoEleg} participantes · {comPend} com pendência{naoEleg ? ` · ${naoEleg} fora do ciclo (não elegíveis)` : ''}</span>}</div>
         <div className="linha">
           <button onClick={exportar}>Exportar</button>
           {ehAdmin && <button className="primario" onClick={() => lembrar(filtradas)}>Enviar lembrete aos pendentes</button>}
@@ -123,7 +124,7 @@ export default function Acompanhamento() {
         <label className="campo" style={{ flex: '1 1 140px', fontWeight: 400 }}>Área<select value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
         <label className="campo" style={{ flex: '1 1 140px', fontWeight: 400 }}>Perfil<select value={perfil} onChange={(e) => setPerfil(e.target.value)}><option value="">Todos</option>{Object.entries(perfis).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
         <label className="campo" style={{ flex: '1 1 160px', fontWeight: 400 }}>Situação<select value={situacao} onChange={(e) => mudar('situacao', e.target.value)}>
-          <option value="p">Com pendência</option><option value="ok">Sem pendência</option><option value="t">Todos</option></select></label>
+          <option value="p">Com pendência</option><option value="ok">Sem pendência</option>{naoEleg > 0 && <option value="ne">Não elegíveis</option>}<option value="t">Todos</option></select></label>
       </section>
 
       <section className="card" style={{ padding: 8 }}>
@@ -136,7 +137,9 @@ export default function Acompanhamento() {
               <td>{nomes[l.gestor_secundario_id ?? ''] ?? '—'}</td>
               <td>{l.perfil_id ? perfis[l.perfil_id] : '—'}</td>
               <td className="c">{l.total}</td>
-              <td><strong style={{ color: l.pend ? 'var(--pend)' : 'var(--ok)' }}>{l.pend} {l.pend === 1 ? 'pendência' : 'pendências'}</strong></td>
+              <td>{l.aprovado
+                ? <strong style={{ color: l.pend ? 'var(--pend)' : 'var(--ok)' }}>{l.pend} {l.pend === 1 ? 'pendência' : 'pendências'}</strong>
+                : <span className="pill neutro" title={l.motivo_inelegivel ?? ''}>Não elegível</span>}</td>
             </tr>
           ))}</tbody>
         </table></div>

@@ -35,9 +35,11 @@ export default function Rodadas() {
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [mostrarNova, setMostrarNova] = useState(false)
-  const [numeros, setNumeros] = useState<Record<string, { total: number; feitas: number; part: number; faixas: Record<string, number> }>>({})
+  const [numeros, setNumeros] = useState<Record<string, { total: number; feitas: number; part: number; fora: number; faixas: Record<string, number> }>>({})
   const [faixasPadrao, setFaixasPadrao] = useState<string[]>([])
   const [contagem, setContagem] = useState<{ total: number; porPerfil: Record<string, number>; semGestor: number } | null>(null)
+  const [foraDoCiclo, setForaDoCiclo] = useState<{ nome: string; area: string | null; data_admissao: string | null; motivo: string | null }[]>([])
+  const [verFora, setVerFora] = useState(false)
 
   async function carregar() {
     const { data } = await supabase.from('rodadas').select('*, etapas:rodada_etapas(*)').order('criado_em', { ascending: false })
@@ -46,20 +48,20 @@ export default function Rodadas() {
     const ids = l.filter((r) => r.status !== 'historica' && r.status !== 'rascunho').map((r) => r.id)
     const [{ data: av }, { data: rp }, { data: rs }, { data: fx }] = await Promise.all([
       ids.length ? supabase.from('avaliacoes').select('rodada_id, status, grupo, aceite:aceites(aceito_em)').in('rodada_id', ids).neq('status', 'cancelada') : Promise.resolve({ data: [] }),
-      ids.length ? supabase.from('rodada_participantes').select('rodada_id').in('rodada_id', ids) : Promise.resolve({ data: [] }),
+      ids.length ? supabase.from('rodada_participantes').select('rodada_id, aprovado').in('rodada_id', ids) : Promise.resolve({ data: [] }),
       supabase.from('resultados').select('rodada_id, faixa_nome'),
       supabase.from('faixas_classificacao').select('nome').is('rodada_id', null).order('ordem'),
     ])
     setFaixasPadrao(((fx as { nome: string }[]) ?? []).map((f) => f.nome))
-    const n: Record<string, { total: number; feitas: number; part: number; faixas: Record<string, number> }> = {}
-    const ini = (id: string) => (n[id] ||= { total: 0, feitas: 0, part: 0, faixas: {} })
+    const n: Record<string, { total: number; feitas: number; part: number; fora: number; faixas: Record<string, number> }> = {}
+    const ini = (id: string) => (n[id] ||= { total: 0, feitas: 0, part: 0, fora: 0, faixas: {} })
     const tipoDe = Object.fromEntries(l.map((r) => [r.id, r.tipo]))
     ;((av as { rodada_id: string; status: string; aceite: unknown }[]) ?? []).forEach((a) => {
       const x = ini(a.rodada_id); x.total++
       const aceite = Array.isArray(a.aceite) ? a.aceite.length > 0 : !!a.aceite
       if (tipoDe[a.rodada_id] === 'contratacao' ? a.status === 'concluida' && aceite : a.status === 'concluida' || a.status === 'enviada') x.feitas++
     })
-    ;((rp as { rodada_id: string }[]) ?? []).forEach((p) => { ini(p.rodada_id).part++ })
+    ;((rp as { rodada_id: string; aprovado: boolean }[]) ?? []).forEach((p) => { if (p.aprovado) ini(p.rodada_id).part++; else ini(p.rodada_id).fora++ })
     ;((rs as { rodada_id: string; faixa_nome: string | null }[]) ?? []).forEach((r) => { const x = ini(r.rodada_id); const f = r.faixa_nome ?? '—'; x.faixas[f] = (x.faixas[f] ?? 0) + 1 })
     setNumeros(n)
   }
@@ -74,6 +76,14 @@ export default function Rodadas() {
     })
   }, [])
 
+
+  // Quem fica fora do Ciclo Avaliativo e do Feedback do ano (admissão de 01/07 em diante) e quem está sem data de admissão
+  useEffect(() => {
+    rpc<{ nome: string; area: string | null; data_admissao: string | null; motivo: string | null }[]>('previa_elegibilidade', { p_ano: ano })
+      .then((l) => setForaDoCiclo(l ?? [])).catch(() => setForaDoCiclo([]))
+  }, [ano])
+  const fora = foraDoCiclo.filter((x) => x.motivo)
+  const semData = foraDoCiclo.filter((x) => !x.motivo)
 
   // Nova rodada: sempre os 3 ciclos do ano de referência juntos (Contratação, Ciclo Avaliativo e Ciclo de Feedback)
   const TIPOS_ORDEM: TipoRodada[] = ['contratacao', 'avaliativo', 'feedback']
@@ -111,8 +121,8 @@ export default function Rodadas() {
 
   async function abrirRodada(id: string) {
     try {
-      const r = await rpc<{ participantes: number; avaliacoes: number }>('abrir_rodada', { p_rodada: id })
-      setMsg({ t: `Rodada aberta: ${r.participantes} participantes e ${r.avaliacoes} formulários gerados. Os avisos saem pelo n8n.`, c: 'ok' })
+      const r = await rpc<{ participantes: number; avaliacoes: number; nao_elegiveis?: number }>('abrir_rodada', { p_rodada: id })
+      setMsg({ t: `Rodada aberta: ${r.participantes - (r.nao_elegiveis ?? 0)} participantes e ${r.avaliacoes} formulários gerados${r.nao_elegiveis ? `; ${r.nao_elegiveis} fora do ciclo por elegibilidade (menos de 6 meses no ano)` : ''}. Os avisos saem pelo n8n.`, c: 'ok' })
       carregar()
     } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) }
   }
@@ -189,6 +199,18 @@ export default function Rodadas() {
             {contagem.semGestor > 0 && <> <strong>{contagem.semGestor} sem gestor</strong> não terão avaliação do gestor.</>}
           </div>
         )}
+        <div className="aviso neutro">
+          <strong>Elegibilidade em {ano}:</strong> Contratação de Desempenho vale para todos. No Ciclo Avaliativo e no Ciclo de Feedback só entra quem tem pelo menos 6 meses de atuação no ano (admissão até 30/06/{ano}).
+          {' '}<strong>{fora.length} {fora.length === 1 ? 'pessoa fica' : 'pessoas ficam'} fora</strong> desses dois ciclos: continuam visíveis para o gestor e o RH, sem formulário e sem pendência.
+          {semData.length > 0 && <> <strong>{semData.length} sem data de admissão</strong> no cadastro entram nos ciclos; corrija na Base de colaboradores se não for o caso.</>}
+          {(fora.length > 0 || semData.length > 0) && <> <button type="button" className="pequeno" onClick={() => setVerFora((v) => !v)}>{verFora ? 'Esconder lista' : 'Ver quem'}</button></>}
+          {verFora && (
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+              {fora.map((x) => <li key={x.nome}>{x.nome}{x.area ? ` · ${x.area}` : ''} · admissão {x.data_admissao?.split('-').reverse().join('/')}</li>)}
+              {semData.map((x) => <li key={x.nome}>{x.nome}{x.area ? ` · ${x.area}` : ''} · <em>sem data de admissão</em></li>)}
+            </ul>
+          )}
+        </div>
         <div className="linha">
           <button className="primario" disabled={salvando || !faltam.length} onClick={() => salvar(true)}>{salvando ? 'Abrindo…' : faltam.length === 3 ? `Abrir os 3 ciclos de ${ano}` : `Abrir ${faltam.length} ciclo(s) que faltam em ${ano}`}</button>
           <button disabled={salvando || !faltam.length} onClick={() => salvar(false)}>Salvar como rascunho</button>
@@ -215,7 +237,7 @@ export default function Rodadas() {
                   {r.status !== 'historica' && r.status !== 'rascunho' && nn && (
                     <>
                       <div className="linha entre" style={{ fontSize: 13 }}>
-                        <span>{nn.part} participantes</span>
+                        <span>{nn.part} participantes{nn.fora ? <span className="muted"> · {nn.fora} fora do ciclo</span> : null}</span>
                         <span><strong>{pct ?? 0}%</strong> {r.tipo === 'contratacao' ? 'com aceite' : 'concluído'} ({nn.feitas}/{nn.total})</span>
                       </div>
                       <div className="barra"><i className={pct == null ? 'n' : pct >= 80 ? 'v' : pct >= 50 ? 'a' : 'l'} style={{ width: `${pct ?? 0}%` }} /></div>

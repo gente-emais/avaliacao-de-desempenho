@@ -10,7 +10,7 @@ import { useAuth } from '../../lib/auth'
 // Rodadas sem nota (Contratação de Desempenho e Ciclo de Feedback): consulta, colaborador por colaborador,
 // do que foi registrado. Nas rodadas históricas (Mindsight) abre as respostas importadas; nas rodadas
 // do sistema abre o painel de avaliações da pessoa.
-interface Linha { pessoa_id: string; nome: string; area: string | null; cargo: string | null; gestor: string | null; gestor_resp: boolean; colab_resp: boolean }
+interface Linha { pessoa_id: string; nome: string; area: string | null; cargo: string | null; gestor: string | null; gestor_resp: boolean; colab_resp: boolean; fora: string | null }
 
 const ROTULOS = {
   contratacao: { gestor: 'Registro do gestor', colab: null },
@@ -33,12 +33,12 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
     setLinhas(null); setBusca(''); setArea(''); setSituacao('')
     ;(async () => {
       const [{ data: part }, { data: resp }] = await Promise.all([
-        supabase.from('rodada_participantes').select('pessoa_id, nome, area, cargo, gestor_id').eq('rodada_id', rodada.id).limit(5000),
+        supabase.from('rodada_participantes').select('pessoa_id, nome, area, cargo, gestor_id, aprovado, motivo_inelegivel').eq('rodada_id', rodada.id).limit(5000),
         historica
           ? supabase.from('historico_respostas').select('avaliado_id, grupo').eq('rodada_id', rodada.id).limit(20000)
           : supabase.from('avaliacoes').select('avaliado_id, grupo, status').eq('rodada_id', rodada.id).eq('status', 'enviada').limit(20000),
       ])
-      const ps = (part as { pessoa_id: string; nome: string; area: string | null; cargo: string | null; gestor_id: string | null }[]) ?? []
+      const ps = (part as { pessoa_id: string; nome: string; area: string | null; cargo: string | null; gestor_id: string | null; aprovado: boolean; motivo_inelegivel: string | null }[]) ?? []
       const rs = (resp as { avaliado_id: string; grupo: string }[]) ?? []
       const ids = [...new Set(ps.map((p) => p.gestor_id).filter(Boolean))] as string[]
       const nomes: Record<string, string> = {}
@@ -48,7 +48,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
       const tem = (id: string, g: string) => rs.some((r) => r.avaliado_id === id && r.grupo === g)
       setLinhas(ps.map((p) => ({
         pessoa_id: p.pessoa_id, nome: p.nome, area: p.area, cargo: p.cargo, gestor: p.gestor_id ? nomes[p.gestor_id] ?? null : null,
-        gestor_resp: tem(p.pessoa_id, 'gestor'), colab_resp: tem(p.pessoa_id, 'auto'),
+        gestor_resp: tem(p.pessoa_id, 'gestor'), colab_resp: tem(p.pessoa_id, 'auto'), fora: p.aprovado ? null : p.motivo_inelegivel ?? 'Não elegível',
       })).sort((a, b) => a.nome.localeCompare(b.nome)))
     })()
   }, [rodada.id])
@@ -59,12 +59,13 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
   const lista = useMemo(() => (linhas ?? []).filter((l) =>
     (!busca || norm(`${l.nome} ${l.gestor ?? ''} ${l.cargo ?? ''}`).includes(norm(busca)))
     && (!area || (l.area ?? 'Sem área') === area)
-    && (!situacao || (situacao === 'gestor' ? l.gestor_resp : situacao === 'colab' ? l.colab_resp : !l.gestor_resp && !l.colab_resp))), [linhas, busca, area, situacao])
+    && (!situacao || (situacao === 'gestor' ? l.gestor_resp : situacao === 'colab' ? l.colab_resp : situacao === 'fora' ? !!l.fora : !l.fora && !l.gestor_resp && !l.colab_resp))), [linhas, busca, area, situacao])
 
   if (linhas === null) return <section className="card"><p className="muted">Carregando…</p></section>
   const comGestor = linhas.filter((l) => l.gestor_resp).length
   const comColab = linhas.filter((l) => l.colab_resp).length
-  const sem = linhas.filter((l) => !l.gestor_resp && !l.colab_resp).length
+  const sem = linhas.filter((l) => !l.fora && !l.gestor_resp && !l.colab_resp).length
+  const foraN = linhas.filter((l) => l.fora).length
 
   function exportar() {
     baixarCsv(`respostas_${rodada.nome}.csv`, [
@@ -77,7 +78,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
     <>
       <div className="aviso neutro">Este processo não tem nota. Abra cada colaborador para consultar o que foi registrado{historica ? ' (respostas importadas da Mindsight, somente leitura)' : ''}.</div>
       <div className="grade" style={{ ['--min' as string]: '180px' }}>
-        <div className="card"><span className="muted">Participantes</span><span className="kpi">{linhas.length}</span><span className="muted">na foto da rodada</span></div>
+        <div className="card"><span className="muted">Participantes</span><span className="kpi">{linhas.length - foraN}</span><span className="muted">{foraN ? `+ ${foraN} fora do ciclo (não elegíveis)` : 'na foto da rodada'}</span></div>
         <div className="card"><span className="muted">{rot.gestor}</span><span className="kpi">{comGestor}</span><span className="muted">{linhas.length ? Math.round((comGestor / linhas.length) * 100) : 0}% com registro</span></div>
         {rot.colab && <div className="card"><span className="muted">{rot.colab}</span><span className="kpi">{comColab}</span><span className="muted">{linhas.length ? Math.round((comColab / linhas.length) * 100) : 0}% responderam</span></div>}
         <div className="card"><span className="muted">Sem registro</span><span className="kpi">{sem}</span><span className="muted">ninguém preencheu</span></div>
@@ -99,6 +100,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
             <option value="gestor">Com {rot.gestor.toLowerCase()}</option>
             {rot.colab && <option value="colab">Com {rot.colab.toLowerCase()}</option>}
             <option value="sem">Sem registro</option>
+            {foraN > 0 && <option value="fora">Não elegíveis</option>}
           </select>
         </div>
         <div className="tabela-box"><table>
@@ -107,8 +109,9 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
             <tr key={l.pessoa_id}>
               <td><strong>{l.nome}</strong><div className="muted">{[l.cargo, l.area].filter(Boolean).join(' · ')}</div></td>
               <td>{l.gestor ?? '—'}</td>
+              {l.fora ? <td colSpan={rot.colab ? 2 : 1}><span className="pill neutro" title={l.fora}>Não elegível</span> <span className="muted">{l.fora}</span></td> : <>
               <td>{l.gestor_resp ? <span className="pill ok">Registrado</span> : <span className="pill neutro">Sem registro</span>}</td>
-              {rot.colab && <td>{l.colab_resp ? <span className="pill ok">Respondeu</span> : <span className="pill neutro">Não respondeu</span>}</td>}
+              {rot.colab && <td>{l.colab_resp ? <span className="pill ok">Respondeu</span> : <span className="pill neutro">Não respondeu</span>}</td>}</>}
               <td style={{ textAlign: 'right' }}>
                 <button className="pequeno" disabled={!l.gestor_resp && !l.colab_resp && historica} onClick={() => setVer(l)}>Ver respostas</button>
               </td>
