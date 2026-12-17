@@ -73,7 +73,7 @@ export default function PdiColaboradores() {
   }), [pessoas, objs, jornada, ano])
 
   const lista = linhas.filter((l) =>
-    (!busca || norm(`${l.p.nome} ${l.p.cargo ?? ''} ${nomes[l.p.gestor_id ?? ''] ?? ''}`).includes(norm(busca)))
+    (!busca || norm(`${l.p.nome} ${l.p.cargo ?? ''}`).includes(norm(busca)))
     && (!area || (l.p.area ?? 'Sem área') === area) && (!gestor || l.p.gestor_id === gestor)
     && (!situacao || (situacao === 'com' ? l.total > 0 : situacao === 'sem' ? l.total === 0 : situacao === 'rec' ? l.recomendado : situacao === 'atr' ? l.atrasados > 0 : l.total > 0 && l.concluidos === l.total)))
     .sort((a, b) => b.total - a.total || a.p.nome.localeCompare(b.p.nome))
@@ -118,7 +118,7 @@ export default function PdiColaboradores() {
 
         <section className="card" style={{ padding: 8 }}>
           <div className="linha" style={{ padding: '12px 12px 4px', gap: 8 }}>
-            <input type="search" placeholder="Buscar por nome, cargo ou gestor" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: '2 1 240px' }} aria-label="Buscar" />
+            <input type="search" placeholder="Buscar colaborador por nome ou cargo" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: '2 1 240px' }} aria-label="Buscar" />
             <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Área" style={{ flex: '1 1 160px' }}><option value="">Todas as áreas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
             <select value={gestor} onChange={(e) => setGestor(e.target.value)} aria-label="Gestor" style={{ flex: '1 1 160px' }}><option value="">Todos os gestores</option>{gestores.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select>
             <select value={situacao} onChange={(e) => mudar('situacao', e.target.value)} aria-label="Situação" style={{ flex: '1 1 160px' }}>

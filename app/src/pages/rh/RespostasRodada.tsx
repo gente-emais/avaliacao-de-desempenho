@@ -24,17 +24,20 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
   const [situacao, setSituacao] = useState('')
   const [pagina, setPagina] = useState(1)
   const [ver, setVer] = useState<Linha | null>(null)
+  // formulários que cada pessoa ainda tem para preencher nesta rodada (como gestor, autoavaliação etc.)
+  const [pendentes, setPendentes] = useState<Record<string, number>>({})
   const historica = rodada.status === 'historica'
   const rot = ROTULOS[rodada.tipo]
 
   useEffect(() => {
     setLinhas(null); setBusca(''); setArea(''); setSituacao('')
     ;(async () => {
-      const [{ data: part }, { data: resp }] = await Promise.all([
+      const [{ data: part }, { data: resp }, { data: pend }] = await Promise.all([
         supabase.from('rodada_participantes').select('pessoa_id, nome, area, cargo, gestor_id, aprovado, motivo_inelegivel').eq('rodada_id', rodada.id).limit(5000),
         historica
           ? supabase.from('historico_respostas').select('avaliado_id, grupo').eq('rodada_id', rodada.id).limit(20000)
-          : supabase.from('avaliacoes').select('avaliado_id, grupo, status').eq('rodada_id', rodada.id).eq('status', 'enviada').limit(20000),
+          : supabase.from('avaliacoes').select('avaliado_id, grupo, status').eq('rodada_id', rodada.id).in('status', ['enviada', 'concluida']).limit(20000),
+        historica ? Promise.resolve({ data: [] }) : supabase.from('avaliacoes').select('avaliador_id').eq('rodada_id', rodada.id).in('status', ['pendente', 'em_andamento']).limit(20000),
       ])
       const ps = (part as { pessoa_id: string; nome: string; area: string | null; cargo: string | null; gestor_id: string | null; aprovado: boolean; motivo_inelegivel: string | null }[]) ?? []
       const rs = (resp as { avaliado_id: string; grupo: string }[]) ?? []
@@ -43,6 +46,9 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
       const lotes = []
       for (let i = 0; i < ids.length; i += 150) lotes.push(supabase.from('pessoas').select('id, nome').in('id', ids.slice(i, i + 150)))
       ;(await Promise.all(lotes)).forEach(({ data }) => ((data as { id: string; nome: string }[]) ?? []).forEach((g) => { nomes[g.id] = g.nome }))
+      const pc: Record<string, number> = {}
+      ;((pend as { avaliador_id: string }[]) ?? []).forEach((x) => { pc[x.avaliador_id] = (pc[x.avaliador_id] ?? 0) + 1 })
+      setPendentes(pc)
       const tem = (id: string, g: string) => rs.some((r) => r.avaliado_id === id && r.grupo === g)
       setLinhas(ps.map((p) => ({
         pessoa_id: p.pessoa_id, nome: p.nome, area: p.area, cargo: p.cargo, gestor: p.gestor_id ? nomes[p.gestor_id] ?? null : null,
@@ -55,7 +61,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
   const areas = useMemo(() => [...new Set((linhas ?? []).map((l) => l.area ?? 'Sem área'))].sort(), [linhas])
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const lista = useMemo(() => (linhas ?? []).filter((l) =>
-    (!busca || norm(`${l.nome} ${l.gestor ?? ''} ${l.cargo ?? ''}`).includes(norm(busca)))
+    (!busca || norm(`${l.nome} ${l.cargo ?? ''}`).includes(norm(busca)))
     && (!area || (l.area ?? 'Sem área') === area)
     && (!situacao || (situacao === 'gestor' ? l.gestor_resp : situacao === 'colab' ? l.colab_resp : situacao === 'fora' ? !!l.fora : !l.fora && !l.gestor_resp && !l.colab_resp))), [linhas, busca, area, situacao])
 
@@ -88,7 +94,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
           <button className="pequeno" onClick={exportar}>Exportar planilha</button>
         </div>
         <div className="linha" style={{ padding: '8px 12px', flexWrap: 'wrap', gap: 8 }}>
-          <input type="search" placeholder="Buscar por nome, cargo ou gestor" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: '1 1 240px' }} aria-label="Buscar" />
+          <input type="search" placeholder="Buscar colaborador por nome ou cargo" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: '1 1 240px' }} aria-label="Buscar" />
           <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Área" style={{ flex: '0 1 220px' }}>
             <option value="">Todas as áreas</option>
             {areas.map((a) => <option key={a}>{a}</option>)}
@@ -105,7 +111,7 @@ export default function RespostasRodada({ rodada }: { rodada: Rodada }) {
           <thead><tr><th>Colaborador</th><th>Gestor</th><th>{rot.gestor}</th>{rot.colab && <th>{rot.colab}</th>}<th /></tr></thead>
           <tbody>{lista.slice((pagina - 1) * LIMITE, pagina * LIMITE).map((l) => (
             <tr key={l.pessoa_id}>
-              <td><strong>{l.nome}</strong><div className="muted">{[l.cargo, l.area].filter(Boolean).join(' · ')}</div></td>
+              <td><strong>{l.nome}</strong>{pendentes[l.pessoa_id] ? <span className="bolinha-pend" title={`${pendentes[l.pessoa_id]} ${pendentes[l.pessoa_id] === 1 ? 'formulário pendente' : 'formulários pendentes'} para preencher nesta rodada`}>{pendentes[l.pessoa_id]}</span> : null}<div className="muted">{[l.cargo, l.area].filter(Boolean).join(' · ')}</div></td>
               <td>{l.gestor ?? '—'}</td>
               {l.fora ? <td colSpan={rot.colab ? 2 : 1}><span className="pill neutro" title={l.fora}>Não elegível</span> <span className="muted">{l.fora}</span></td> : <>
               <td>{l.gestor_resp ? <span className="pill ok">Registrado</span> : <span className="pill neutro">Sem registro</span>}</td>
