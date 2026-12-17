@@ -141,7 +141,7 @@ export default function PdiColaboradores() {
                     : l.atrasados > 0 ? <span className="pill erro">{l.atrasados} atrasado{l.atrasados > 1 ? 's' : ''}</span>
                     : l.concluidos === l.total ? <span className="pill ok">Concluído</span> : <span className="pill info">Em andamento</span>}
                 </td>
-                <td style={{ textAlign: 'right' }}><button className="pequeno" disabled={!objs.some((o) => o.pessoa_id === l.p.id)} onClick={() => setVer(l.p)}>Ver PDI</button></td>
+                <td style={{ textAlign: 'right' }}><button className="pequeno" style={{ whiteSpace: 'nowrap' }} disabled={!objs.some((o) => o.pessoa_id === l.p.id)} title={objs.some((o) => o.pessoa_id === l.p.id) ? undefined : 'Ainda sem objetivos cadastrados'} onClick={() => setVer(l.p)}>Ver PDI</button></td>
               </tr>
             ))}
             {lista.length === 0 && <tr><td colSpan={7} className="muted">Ninguém encontrado com esses filtros.</td></tr>}
