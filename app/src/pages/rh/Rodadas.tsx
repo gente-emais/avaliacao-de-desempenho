@@ -29,6 +29,9 @@ const DESCRICAO: Record<TipoRodada, string> = {
 }
 const STATUS_RODADA: Record<string, [string, string]> = { rascunho: ['Rascunho', 'neutro'], aberta: ['Aberta', 'ok'], encerrada: ['Encerrada', 'roxo'], historica: ['Histórico', 'neutro'] }
 
+// Ordem fixa dos processos em todas as telas: Contratação, Ciclo Avaliativo, Ciclo de Feedback
+const ORDEM_TIPO: Record<string, number> = { contratacao: 0, avaliativo: 1, feedback: 2 }
+
 export default function Rodadas() {
   const [lista, setLista] = useState<RodadaCompleta[]>([])
   const [ano, setAno] = useState(new Date().getFullYear())
@@ -221,7 +224,7 @@ export default function Rodadas() {
         <section key={anoG} className="card">
           <div className="ano-titulo">{anoG}</div>
           <div className="grade" style={{ ['--min' as string]: '300px' }}>
-            {lista.filter((r) => r.ano === anoG).sort((a, b) => Number(b.status === 'aberta') - Number(a.status === 'aberta')).map((r) => {
+            {lista.filter((r) => r.ano === anoG).sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo]).map((r) => {
               const atual = r.etapas.find((e) => e.status === 'aberta')
               const ord = [...r.etapas].sort((a, b) => a.ordem - b.ordem)
               const nn = numeros[r.id]
@@ -229,8 +232,8 @@ export default function Rodadas() {
               const totRes = nn ? Object.values(nn.faixas).reduce((s2, x) => s2 + x, 0) : 0
               return (
                 <article key={r.id} className="rodada-card">
-                  <div className="topo">
-                    <div><span className="muted">{TIPO_RODADA[r.tipo]}</span><h3>{r.nome}</h3></div>
+                  <div className="topo topo-coluna">
+                    <span className="muted">{TIPO_RODADA[r.tipo]}</span><h3>{r.nome}</h3>
                     <span className={`pill ${STATUS_RODADA[r.status][1]}`}>{STATUS_RODADA[r.status][0]}</span>
                   </div>
                   {r.status === 'aberta' && atual && <span className="muted">Etapa {ord.indexOf(atual) + 1} de {ord.length}: <strong>{atual.nome}</strong></span>}

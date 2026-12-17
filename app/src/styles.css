@@ -446,3 +446,6 @@ fieldset.pergunta { border-left: 0; border-right: 0; border-bottom: 0; }
 
 .kpi-botao { text-align: left; align-items: flex-start; cursor: pointer; font: inherit; color: inherit; }
 .kpi-botao[aria-pressed="true"] { border-color: var(--verde-escuro, #1e756a); box-shadow: 0 0 0 1px var(--verde-escuro, #1e756a) inset; }
+
+.rodada-card .topo.topo-coluna { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; }
+.rodada-card .topo.topo-coluna .pill { margin-top: 4px; }
