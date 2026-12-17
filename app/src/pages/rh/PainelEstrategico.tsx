@@ -23,7 +23,27 @@ interface Dados {
   diario?: { pessoa_id: string; registros: number; compartilhados: number; comentados: number; usados: number }[]
 }
 type Cel = string | number
-interface Detalhe { titulo: string; sub?: string; colunas: string[]; linhas: Cel[][] }
+interface Detalhe { titulo: string; sub?: string; acoes?: string[]; colunas: string[]; linhas: Cel[][] }
+
+// Matriz 9box oficial Emais: [resultados][competências] com número, nome e encaminhamento de cada box
+interface Box { num: number; nome: string; bg: string; fg: string; acoes: string[] }
+const BOX: Box[][] = [
+  [
+    { num: 1, nome: 'Resultado abaixo do esperado e competências a desenvolver', bg: '#9e3a55', fg: '#ffffff', acoes: ['Criar Plano de Recuperação (3 a 6 meses)', 'Planejar transição/substituição', 'Efetivar o desligamento'] },
+    { num: 2, nome: 'Resultado abaixo do esperado e competências em desenvolvimento', bg: '#d2d8d8', fg: '#2f4858', acoes: ['Garantir que terá todas as ferramentas para suportar sua performance nos resultados', 'Entender suas dificuldades para o atingimento das metas', 'Novo colaborador: avaliar e dar maior suporte às pessoas com 6 meses de empresa e/ou na função', 'Criar Plano de Recuperação (6 meses)'] },
+    { num: 4, nome: 'Resultado abaixo do esperado e referência em competências', bg: '#d2d8d8', fg: '#2f4858', acoes: ['Avaliar a motivação e verificar a necessidade de alocar esta pessoa em outra área', 'Entender as dificuldades para o atingimento das metas', 'Garantir que terá todas as ferramentas para suportar sua performance em resultados'] },
+  ],
+  [
+    { num: 3, nome: 'Resultado próximo ao esperado e competências a desenvolver', bg: '#d7efe2', fg: '#2f4858', acoes: ['Verificar motivação na posição atual e possibilidade de transferência entre áreas (se identificada área mais aderente ao perfil do colaborador e interesse da parte dele)', 'Construir ações com foco no desenvolvimento dos comportamentos críticos/desejáveis', 'Criar Plano de Recuperação (6 meses)'] },
+    { num: 5, nome: 'Resultado próximo ao esperado e competências em desenvolvimento', bg: '#a9dcc2', fg: '#2f4858', acoes: ['Incentivar sua participação em treinamentos e/ou projetos que fortaleçam suas habilidades', 'Planejar o que será necessário para alavancar sua performance (em termos de resultados e comportamentos esperados)'] },
+    { num: 7, nome: 'Resultado próximo ao esperado e referência em competências', bg: '#4aa878', fg: '#ffffff', acoes: ['Avaliar possibilidade de mérito, enquadramento ou promoção', 'Acelerar seu nível de prontidão com ações de desenvolvimento técnico/resultados', 'Incluir no Plano de Sucessão'] },
+  ],
+  [
+    { num: 6, nome: 'Resultado atingido e competências a desenvolver', bg: '#d7efe2', fg: '#2f4858', acoes: ['Entender a não aderência aos comportamentos desejados e o "como" este colaborador está atingindo suas metas', 'Construir ações com foco no desenvolvimento dos comportamentos desejáveis (Plano de Recuperação)', 'Aumentar responsabilidades e proporcionar a alocação em projetos de maior impacto'] },
+    { num: 8, nome: 'Resultado atingido e competências em desenvolvimento', bg: '#4aa878', fg: '#ffffff', acoes: ['Avaliar possibilidade de mérito, enquadramento ou promoção', 'Envolver em projetos/atividades onde consiga atuar/praticar as competências que precisam ser desenvolvidas', 'Acelerar seu nível de prontidão com ações de desenvolvimento comportamentais', 'Incluir no Plano de Sucessão'] },
+    { num: 9, nome: 'Resultado atingido e referência em competências', bg: '#2b5b45', fg: '#ffffff', acoes: ['Avaliar possibilidade de mérito, enquadramento ou promoção', 'Incluir no Plano de Sucessão', 'Procurar posições com maior impacto/complexidade para dar espaço ao seu crescimento'] },
+  ],
+]
 
 const COR_FAIXA = ['#ea7b5e', '#ffefab', '#4ed8b0', '#1e756a']
 const TXT_FAIXA = ['#130c0e', '#130c0e', '#130c0e', '#ffffff']
@@ -173,20 +193,25 @@ export default function PainelEstrategico() {
           <span className="muted">Faixas de {c.pdiFaixa.ano ?? '—'} × PDI de {ano} · objetivos concluídos: {c.pdiTotais.conc} de {c.pdiTotais.tot} · {fmt(c.pdiTotais.hc, 0)} h de {fmt(c.pdiTotais.ht, 0)} h</span>
         </section>
 
-        <section className="card">
-          <h2>9-box · talentos e riscos</h2>
-          <p className="muted">{c.nine.ano ? `Competências = faixa de ${c.nine.ano}. Resultados = evolução da faixa de ${c.nine.anterior} para ${c.nine.ano}.` : 'Precisa de resultados em dois ciclos.'}</p>
+        <section className="card nove-card">
+          <h2>Matriz 9box</h2>
+          <p className="muted">{c.nine.ano ? `Competências pela faixa de ${c.nine.ano}. Resultados pela evolução de ${c.nine.anterior} para ${c.nine.ano}. Clique no box para ver as pessoas e o encaminhamento.` : 'Precisa de resultados em dois ciclos.'}</p>
           <div className="nove">
             <span className="eixo-y">Resultados →</span>
-            {c.nine.celulas.map((q) => (
-              <button key={q.id} className="nove-c" style={{ background: q.bg, color: q.fg }} onClick={() => abrir(q.detalhe)} title={`${q.num} · ${q.nome}: ${q.desc}`}>
+            <span className="nove-faixa-y" style={{ gridRow: 1 }}>Atingido</span>
+            <span className="nove-faixa-y" style={{ gridRow: 2 }}>Próximo ao esperado</span>
+            <span className="nove-faixa-y" style={{ gridRow: 3 }}>Abaixo do esperado</span>
+            {c.nine.celulas.map((q, i) => (
+              <button key={q.id} className="nove-c" style={{ background: q.bg, color: q.fg, gridRow: Math.floor(i / 3) + 1, gridColumn: (i % 3) + 3 }} onClick={() => abrir(q.detalhe)} title={`Box ${q.num}: ${q.nome}`}>
                 <i className="nove-num">{q.num}</i><b>{q.n}</b><span>{q.nome}</span>
               </button>
             ))}
-            <span />
+            <span className="nove-faixa-x" style={{ gridColumn: 3 }}>A desenvolver</span>
+            <span className="nove-faixa-x" style={{ gridColumn: 4 }}>Em desenvolvimento</span>
+            <span className="nove-faixa-x" style={{ gridColumn: 5 }}>Desenvolvido e Referência</span>
             <span className="eixo-x">Competências →</span>
           </div>
-          {c.nine.semHistorico > 0 && <span className="muted">{c.nine.semHistorico} {c.nine.semHistorico === 1 ? "pessoa" : "pessoas"} sem resultado no ciclo anterior {c.nine.semHistorico === 1 ? "fica" : "ficam"} fora do 9-box.</span>}
+          {c.nine.semHistorico > 0 && <span className="muted">{c.nine.semHistorico} {c.nine.semHistorico === 1 ? "pessoa" : "pessoas"} sem resultado no ciclo anterior {c.nine.semHistorico === 1 ? "fica" : "ficam"} fora da matriz.</span>}
         </section>
 
         <section className="card">
@@ -231,6 +256,12 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
             <button className="pequeno" onClick={onFechar} aria-label="Fechar">Fechar</button>
           </div>
         </div>
+        {det.acoes && (
+          <div className="aviso info encaminhamento">
+            <strong>Encaminhamento</strong>
+            <ul>{det.acoes.map((a) => <li key={a}>{a}</li>)}</ul>
+          </div>
+        )}
         <div className="gaveta-filtros">
           <input type="search" placeholder="Buscar por nome, área, gestor…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" autoFocus />
           {opcoes.map((ops, j) => ops && (
@@ -420,26 +451,23 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
   const pdiTotais = { tot: pdiF.length, conc: pdiF.filter((x) => x.status === 'concluido').length,
     ht: pdiF.reduce((s, x) => s + Number(x.horas ?? 0), 0), hc: pdiF.filter((x) => x.status === 'concluido').reduce((s, x) => s + Number(x.horas ?? 0), 0) }
 
-  // 9-box: desempenho = faixa no último ciclo; potencial = trajetória em relação ao ciclo anterior
+  // Matriz 9box: competências = faixa no último ciclo; resultados = evolução em relação ao ciclo anterior
   const [aT, aAnt] = anosRes
   const ordem = (r?: { faixa: string | null }) => (r ? iFaixa(r.faixa) : -1)
   const topo = d.faixas.length - 1
   const comAtual = aT ? pessoas.map((p) => ({ p, at: d.resultados.find((r) => r.ano === aT && r.pessoa === p.id), an: aAnt ? d.resultados.find((r) => r.ano === aAnt && r.pessoa === p.id) : undefined })).filter((x) => x.at) : []
   const pares = comAtual.filter((x) => x.an)
-  const desemp = (x: (typeof pares)[number]) => { const o = ordem(x.at); return o >= topo ? 2 : o === topo - 1 ? 1 : 0 }
   const poten = (x: (typeof pares)[number]) => { const a = ordem(x.at), b = ordem(x.an); return a > b || (a === topo && b === topo) ? 2 : a === b ? 1 : 0 }
-  // [resultados][competências]; número do quadrante como no modelo Emais: colunas de competências, de baixo para cima
-  const NOMES = [
-    [['Em alerta', 'competências e resultado abaixo do esperado', '#f8ddd3', '#8a3416'], ['Em construção', 'competências em desenvolvimento, resultado em queda', '#ffefab', '#5c4a00'], ['Cultura forte, resultado a crescer', 'competências consolidadas, resultado em queda', '#d5f5ea', '#14604f']],
-    [['Precisa de foco', 'competências baixas, resultado estável', '#f8ddd3', '#8a3416'], ['Base do time', 'competências e resultado estáveis', '#e0e9fc', '#2f4858'], ['Referência no jeito Emais', 'competências consolidadas, resultado estável', '#4ed8b0', '#130c0e']],
-    [['Entrega, mas fora do jeito Emais', 'resultado em alta, competências baixas', '#ffefab', '#5c4a00'], ['Obstinado por resultado', 'resultado em alta, competências em desenvolvimento', '#4ed8b0', '#130c0e'], ['Destaque Emais', 'competências consolidadas e resultado em alta', '#1e756a', '#ffffff']],
-  ]
+  // Matriz 9box oficial Emais.
+  // Competências (colunas): A desenvolver | Em desenvolvimento | Desenvolvido e Referência (Desenvolvido + Consolidado).
+  // Resultados (linhas): abaixo do esperado | próximo ao esperado | atingido.
+  const colunaComp = (x: (typeof pares)[number]) => { const o = ordem(x.at); return o >= topo - 1 ? 2 : o === 1 ? 1 : 0 }
   const celulas = [2, 1, 0].flatMap((pt) => [0, 1, 2].map((ds) => {
-    const [nomeQ, desc, bg, fg] = NOMES[pt][ds]
-    const l = pares.filter((x) => poten(x) === pt && desemp(x) === ds)
-    const num = ds * 3 + pt + 1
-    return { id: `${pt}${ds}`, num, nome: nomeQ, desc, bg, fg, n: l.length,
-      detalhe: { titulo: `9-box · ${num} · ${nomeQ}`, sub: desc, colunas: ['Colaborador', 'Área', 'Gestor', String(aAnt ?? ''), String(aT ?? '')],
+    const q = BOX[pt][ds]
+    const l = pares.filter((x) => poten(x) === pt && colunaComp(x) === ds)
+    return { id: `${pt}${ds}`, num: q.num, nome: q.nome, desc: q.nome, bg: q.bg, fg: q.fg, n: l.length,
+      detalhe: { titulo: `Box ${q.num} · ${q.nome}`, sub: `Competências pela faixa de ${aT}; resultados pela evolução de ${aAnt} para ${aT}.`, acoes: q.acoes,
+        colunas: ['Colaborador', 'Área', 'Gestor', String(aAnt ?? ''), String(aT ?? '')],
         linhas: l.map((x) => [...linhaPessoa(x.p.id), x.an!.faixa ?? '—', x.at!.faixa ?? '—'] as Cel[]) } }
   }))
   const nine = { ano: pares.length ? aT : undefined, anterior: aAnt, celulas, semHistorico: comAtual.length - pares.length }
