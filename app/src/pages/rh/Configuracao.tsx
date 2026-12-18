@@ -1,14 +1,14 @@
 import { useSearchParams } from 'react-router-dom'
 import Faixas from './config/Faixas'
 import Formularios from './config/Formularios'
-import ImportarResultados from './config/ImportarResultados'
+import Importacoes from './config/Importacoes'
 import Backup from './config/Backup'
 import Avisos from './config/Avisos'
 
 const ABAS = [
   ['faixas', 'Faixas de classificação'],
   ['formularios', 'Formulários'],
-  ['importar', 'Importar resultados'],
+  ['importar', 'Importações'],
   ['avisos', 'Avisos'],
   ['backup', 'Backup'],
 ] as const
@@ -30,7 +30,7 @@ export default function Configuracao() {
       </div>
       {aba === 'faixas' && <Faixas />}
       {aba === 'formularios' && <Formularios />}
-      {aba === 'importar' && <ImportarResultados />}
+      {aba === 'importar' && <Importacoes />}
       {aba === 'avisos' && <Avisos />}
       {aba === 'backup' && <Backup />}
     </>

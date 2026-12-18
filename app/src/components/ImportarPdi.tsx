@@ -65,7 +65,7 @@ async function lerArquivo(f: File): Promise<Arquivo[]> {
 
 const ROT: Record<string, string> = { concluido: 'Concluído', em_andamento: 'Em andamento', nao_iniciado: 'Não iniciado' }
 
-export default function ImportarPdi({ onFechar, onImportou }: { onFechar: () => void; onImportou: () => void }) {
+export default function ImportarPdi({ onFechar, onImportou }: { onFechar?: () => void; onImportou?: () => void }) {
   const [arquivos, setArquivos] = useState<Arquivo[]>([])
   const [ano, setAno] = useState<number>(new Date().getFullYear())
   const [previa, setPrevia] = useState<Previa | null>(null)
@@ -102,7 +102,7 @@ export default function ImportarPdi({ onFechar, onImportou }: { onFechar: () => 
       setPrevia(r)
       if (gravar) {
         setMsg({ t: `PDI ${ano} importado: ${r.objetivos_novos} objetivos novos e ${r.objetivos_atualizados} atualizados, ${r.tarefas_novas} tarefas novas e ${r.tarefas_atualizadas} atualizadas${r.pessoas_novas ? `, ${r.pessoas_novas} pessoa(s) fora da base entraram como inativas` : ''}.`, c: 'ok' })
-        onImportou()
+        onImportou?.()
       }
     } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) } finally { setOcupado(false) }
   }
@@ -114,8 +114,8 @@ export default function ImportarPdi({ onFechar, onImportou }: { onFechar: () => 
     <section className="card">
       <div className="linha entre">
         <div><h2>Importar PDI da Mindsight</h2>
-          <span className="muted">Envie a exportação de objetivos e a de tarefas da mesma rodada. As colunas são reconhecidas pelo nome. Nada é gravado antes de você conferir.</span></div>
-        <button className="pequeno" onClick={onFechar}>Fechar</button>
+          <span className="muted">Envie a exportação de objetivos e a de tarefas da mesma rodada. As colunas são reconhecidas pelo nome. Nada é gravado antes de você conferir. Importar de novo o mesmo arquivo atualiza, sem duplicar. Depois de gravar, o acompanhamento fica em PDI dos colaboradores.</span></div>
+        {onFechar && <button className="pequeno" onClick={onFechar}>Fechar</button>}
       </div>
       {msg && <div className={`aviso ${msg.c}`} role="status">{msg.t}</div>}
 

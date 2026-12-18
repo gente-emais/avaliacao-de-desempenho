@@ -20,7 +20,7 @@ interface Aba { chave: keyof Backup; nome: string; descricao: string; colunas: s
 const ABAS: Aba[] = [
   {
     chave: 'colaboradores', nome: 'Colaboradores',
-    descricao: 'Base de colaboradores do sistema, ativos e inativos. Fonte: tabela pessoas. As 13 primeiras colunas seguem a planilha modelo de importação: para restaurar a base, suba este arquivo em Base de colaboradores > Subir planilha.',
+    descricao: 'Base de colaboradores do sistema, ativos e inativos. Fonte: tabela pessoas. As 13 primeiras colunas seguem a planilha modelo de importação: para restaurar a base, suba este arquivo em Configuração > Importações > Base de colaboradores.',
     colunas: ['CPF', 'Nome', 'E-mail', 'Cargo', 'Data de admissão', 'Área', 'Perfil de avaliação', 'CPF do gestor', 'Nome do gestor',
       'CPF do gestor secundário', 'Nome do gestor secundário', 'CPF do BP', 'Acesso assistido (S/N)', 'Papel no sistema', 'Situação', 'Tem login'],
     texto: ['CPF', 'CPF do gestor', 'CPF do gestor secundário', 'CPF do BP'],
@@ -163,7 +163,7 @@ function leiaMe(ws: Planilha, b: Backup) {
   ws.getCell(rest, 1).font = { bold: true }
   ws.mergeCells(rest + 1, 1, rest + 1, 4)
   const t = ws.getCell(rest + 1, 1)
-  t.value = 'Base de colaboradores: em Base de colaboradores > Subir planilha, envie este arquivo (o sistema lê a aba Colaboradores e acha o cabeçalho sozinho). Respostas, resultados, PDI e One a One ficam guardados aqui para consulta e podem ser reimportados com apoio técnico.'
+  t.value = 'Base de colaboradores: em Configuração > Importações > Base de colaboradores, envie este arquivo (o sistema lê a aba Colaboradores e acha o cabeçalho sozinho). Respostas, resultados, PDI e One a One ficam guardados aqui para consulta e podem ser reimportados com apoio técnico.'
   t.alignment = { wrapText: true, vertical: 'top' }
   ws.getRow(rest + 1).height = 48
   ws.getColumn(1).width = 22

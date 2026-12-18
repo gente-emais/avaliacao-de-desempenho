@@ -46,7 +46,7 @@ export default function Backup() {
       {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
       <p className="muted" style={{ fontSize: 13 }}>
         A planilha tem CPF completo e respostas das avaliações. Guarde na pasta restrita de Gente e Gestão e não envie por e-mail.
-        Para restaurar a base de colaboradores, suba o arquivo em Base de colaboradores &gt; Subir planilha.
+        Para restaurar a base de colaboradores, suba o arquivo em Configuração &gt; Importações &gt; Base de colaboradores.
       </p>
     </section>
   )
