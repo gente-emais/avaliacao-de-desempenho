@@ -7,7 +7,7 @@ Cobre Contratação de Desempenho, Ciclo Avaliativo, Ciclo de Feedback, PDI e On
 | --- | --- |
 | `app/` | Site (React + Vite) com as telas de RH, gestor e colaborador |
 | `supabase/migrations/` | Banco: tabelas, regras de acesso (RLS), funções e os 10 formulários |
-| `supabase/functions/` | Funções de servidor: primeiro administrador, criação de logins, código de primeiro acesso |
+| `supabase/functions/` | Funções de servidor: criação de logins, código de primeiro acesso e avisos do dia |
 | `supabase/manual/` | Script de permissões para rodar uma vez no SQL Editor |
 | `supabase/seed/` | Gerador da biblioteca de perguntas (edite aqui, não no SQL) |
 | `supabase/tests/` | Teste de ponta a ponta com dados fictícios (Postgres local) |
@@ -23,7 +23,7 @@ Cobre Contratação de Desempenho, Ciclo Avaliativo, Ciclo de Feedback, PDI e On
    - O repositório precisa ser público para o GitHub Pages funcionar no plano gratuito.
    - Em Settings > Pages: *Deploy from a branch*, ramo `gh-pages`, pasta `/ (root)`.
 4. **Supabase > Authentication > URL Configuration:** coloque o endereço do site em *Site URL*.
-5. **Primeiro administrador:** abra `https://SEU-SITE/configurar` e crie o seu login de RH (só funciona uma vez).
+5. **Administradores do RH:** o papel `admin_rh` é dado na base de colaboradores por quem já é administrador. A tela de criar o primeiro administrador foi retirada em 18/12/2026 por segurança.
 6. **Pessoas:** em *Base de colaboradores*, baixe a planilha modelo, suba a base, confira e grave.
    Depois comunique as pessoas: cada uma entra em *Primeiro acesso ou esqueci a senha*, digita o CPF,
    recebe um código no e-mail do cadastro e cria a senha (o login é criado nessa hora, se ainda não existir).
@@ -43,7 +43,7 @@ npm run dev
 O colaborador entra com **CPF e senha**. No Supabase Auth o login técnico é `<cpf>@login.emais.app`
 (esse endereço nunca recebe mensagens). Para criar ou trocar a senha, a pessoa clica em *Primeiro acesso ou esqueci a senha*,
 digita o CPF e recebe um **código de 6 dígitos no e-mail do cadastro** (gerado pela função `enviar-codigo`, entregue pelo n8n).
-Senha com pelo menos 10 caracteres, letras e números. Um código por minuto por CPF; a tela responde igual para qualquer CPF.
+Senha com pelo menos 10 caracteres, letras e números. Um código por minuto e até 5 por dia para cada CPF, e no máximo 60 códigos por hora no total; o código vale 10 minutos e a tela responde igual para qualquer CPF. O cadastro aberto de contas no Supabase fica desligado: o login só nasce pela função `enviar-codigo`.
 O Operacional Obras não tem login: o gestor preenche por ele.
 
 ## Testes

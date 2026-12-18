@@ -5,6 +5,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 
 const DOMINIO_LOGIN = 'login.emais.app' // e-mail técnico do Auth: <cpf>@login.emais.app (nunca recebe mensagens)
 const INTERVALO_SEGUNDOS = 60 // um código por minuto para cada CPF
+const MAXIMO_POR_DIA = 5 // pedidos por CPF no dia (vale para qualquer CPF, exista ou não)
+const MAXIMO_POR_HORA = 60 // códigos enviados por hora no total (protege a cota do n8n e as caixas de e-mail)
+const hojeBrasilia = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)
 
 const cabecalhos = {
   'Access-Control-Allow-Origin': '*',
@@ -38,12 +41,19 @@ Deno.serve(async (req) => {
     return responder(503, { erro: 'O envio do código ainda não foi ativado. Procure o time de Gente e Gestão.' })
   }
 
-  // Limite: um pedido por minuto para cada CPF (registrado para qualquer CPF, exista ou não).
-  const { data: ultimo } = await servico.from('codigos_acesso_envios').select('enviado_em').eq('cpf', cpf).maybeSingle()
+  // Limites por CPF (registrados para qualquer CPF, exista ou não): um por minuto e até 5 no dia.
+  const { data: ultimo } = await servico.from('codigos_acesso_envios').select('enviado_em, dia, pedidos_dia').eq('cpf', cpf).maybeSingle()
   if (ultimo && Date.now() - new Date(ultimo.enviado_em).getTime() < INTERVALO_SEGUNDOS * 1000) {
     return responder(429, { erro: 'Aguarde um minuto para pedir outro código.' })
   }
-  await servico.from('codigos_acesso_envios').upsert({ cpf, enviado_em: new Date().toISOString() })
+  const hoje = hojeBrasilia()
+  const pedidosHoje = ultimo?.dia === hoje ? ultimo.pedidos_dia ?? 0 : 0
+  if (pedidosHoje >= MAXIMO_POR_DIA) {
+    return responder(429, { erro: 'Limite de códigos de hoje atingido. Use o último código que chegou no e-mail ou tente amanhã. Se precisar, procure o time de Gente e Gestão.' })
+  }
+  await servico.from('codigos_acesso_envios').upsert({ cpf, enviado_em: new Date().toISOString(), dia: hoje, pedidos_dia: pedidosHoje + 1 })
+  // Libera um novo pedido na hora se o envio falhar, sem zerar a contagem do dia.
+  const liberarNovoPedido = () => servico.from('codigos_acesso_envios').update({ enviado_em: '2000-01-01T00:00:00Z' }).eq('cpf', cpf)
 
   const { data: p } = await servico.from('pessoas')
     .select('id, nome, email, email_ficticio, user_id, acesso_assistido')
@@ -63,6 +73,15 @@ Deno.serve(async (req) => {
     return responder(200, { ok: true })
   }
 
+  // Teto geral por hora: muitos pedidos ao mesmo tempo indicam abuso (vale igual para todos os CPFs).
+  const umaHoraAtras = new Date(Date.now() - 3600 * 1000).toISOString()
+  const { count: naHora } = await servico.from('notificacoes').select('id', { count: 'exact', head: true })
+    .eq('tipo', 'codigo_acesso').eq('status', 'enviado').gte('criado_em', umaHoraAtras)
+  if ((naHora ?? 0) >= MAXIMO_POR_HORA) {
+    await liberarNovoPedido()
+    return responder(429, { erro: 'Muitos pedidos de código neste momento. Tente de novo em alguns minutos.' })
+  }
+
   const loginTecnico = `${cpf}@${DOMINIO_LOGIN}`
   // Cria o login na hora, se ainda não existir (o RH não precisa mais criar antes).
   if (!p.user_id) {
@@ -74,7 +93,7 @@ Deno.serve(async (req) => {
   const { data: link, error } = await servico.auth.admin.generateLink({ type: 'magiclink', email: loginTecnico })
   const codigo = link?.properties?.email_otp
   if (error || !codigo || !link?.user) {
-    await servico.from('codigos_acesso_envios').delete().eq('cpf', cpf)
+    await liberarNovoPedido()
     return responder(500, { erro: 'Não foi possível gerar o código. Tente de novo.' })
   }
   if (p.user_id !== link.user.id) await servico.from('pessoas').update({ user_id: link.user.id }).eq('id', p.id)
@@ -93,7 +112,7 @@ Deno.serve(async (req) => {
   })
 
   if (!r?.ok) {
-    await servico.from('codigos_acesso_envios').delete().eq('cpf', cpf)
+    await liberarNovoPedido()
     return responder(502, { erro: 'O envio do e-mail falhou. Tente de novo em instantes.' })
   }
   return responder(200, { ok: true })
