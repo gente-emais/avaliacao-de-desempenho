@@ -552,3 +552,12 @@ tr.linha-sel td { background: var(--ok-bg); }
 .rodada-geral { gap: 12px; }
 button.link.migalha { padding: 0; min-height: 0; border: 0; background: none; cursor: pointer; }
 .rodada-card .barra, .rodada-geral .barra { flex: none; }
+
+/* Formulários com versão (revisão das perguntas) */
+.form-bloco { border: 1px solid var(--borda); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.form-pergunta { display: grid; grid-template-columns: auto 1fr; gap: 10px; border-top: 1px solid #e8eef6; padding-top: 10px; }
+.form-pergunta.mud-alterada, .form-pergunta.mud-nova, .form-pergunta.mud-removida, .form-pergunta.mud-reativada { border-left: 3px solid var(--borda-forte); padding-left: 10px; margin-left: -13px; }
+.form-pergunta.mud-alterada { border-left-color: #e0a800; }
+.form-pergunta.mud-nova { border-left-color: var(--verde-escuro); }
+.form-pergunta.mud-removida { border-left-color: var(--erro); }
+.form-num { width: 26px; height: 26px; border-radius: 50%; background: var(--gelo); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--cinza-verde); }
