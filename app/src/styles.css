@@ -564,3 +564,4 @@ button.link.migalha { padding: 0; min-height: 0; border: 0; background: none; cu
 .perfis-ciclo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .perfis-ciclo .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borda-forte); background: #fff; cursor: pointer; }
 .perfis-ciclo .chip:not(.on) { text-decoration: line-through; color: var(--muted); }
+.perfis-ciclo .chip.on { background: var(--ok-bg); color: var(--texto); border-color: var(--verde-escuro); }
