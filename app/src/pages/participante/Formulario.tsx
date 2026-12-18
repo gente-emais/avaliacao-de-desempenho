@@ -206,7 +206,7 @@ export default function Formulario() {
     <>
       <div className="cabecalho">
         <div>
-          {visaoRh ? <Link to="/rh/acompanhamento" className="migalha">← Status das avaliações</Link> : <Link to={inicioDaVisao} className="migalha">← {inicioDaVisao === '/gestor' ? 'Tarefas da equipe' : 'O que fazer agora'}</Link>}
+          {visaoRh ? <Link to={av?.rodada?.id ? `/rh/rodadas?rodada=${av.rodada.id}&aba=status` : '/rh/rodadas'} className="migalha">← Status da rodada</Link> : <Link to={inicioDaVisao} className="migalha">← {inicioDaVisao === '/gestor' ? 'Tarefas da equipe' : 'O que fazer agora'}</Link>}
           <h1>{titulo}</h1>
           <p className="muted">{av.rodada.nome}{av.avaliado.cargo ? ` · ${av.avaliado.cargo}` : ''}{av.avaliado.perfil ? <> · Nível: <strong>{av.avaliado.perfil.nome}</strong></> : ''}{av.avaliado.acesso_assistido && av.grupo === 'gestor' ? ' · preenchimento assistido pelo gestor' : ''}</p>
         </div>
