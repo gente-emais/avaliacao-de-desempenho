@@ -16,7 +16,8 @@ interface Res {
 interface Faixa { nome: string; minimo: number; maximo: number; ordem: number }
 const CORES = ['#d46039', '#9fb6c4', '#2d8c7e', '#1e756a']
 
-export default function Resultados() {
+// embutido: dentro de Rodadas e resultados > Acessar rodada (sem título e sem seletor; a rodada vem do endereço)
+export default function Resultados({ embutido = false }: { embutido?: boolean }) {
   const [params, setParams] = useSearchParams()
   const [rodadas, setRodadas] = useState<Rodada[]>([])
   const [res, setRes] = useState<Res[]>([])
@@ -80,7 +81,7 @@ export default function Resultados() {
     ])
   }
 
-  const seletor = (
+  const seletor = embutido ? null : (
     <section className="card" style={{ padding: '16px 20px' }}>
       <SeletorRodada rodadas={rodadas} valor={rodadaId} onChange={(id) => setParams({ rodada: id })} />
     </section>
@@ -88,7 +89,7 @@ export default function Resultados() {
   // Contratação de Desempenho e Ciclo de Feedback não têm nota: a tela vira consulta das respostas por colaborador
   if (rodada && rodada.tipo !== 'avaliativo') return (
     <>
-      <div className="cabecalho"><div><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></div></div>
+      {!embutido && <div className="cabecalho"><div><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></div></div>}
       {seletor}
       <RespostasRodada key={rodada.id} rodada={rodada} />
     </>
@@ -97,7 +98,7 @@ export default function Resultados() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></div>
+        <div>{!embutido && <><div className="migalha">Visão Gente e Gestão</div><h1>Resultados das rodadas</h1></>}</div>
         <div className="linha">
           {!rodada?.somente_leitura && <button onClick={() => acao('calcular_resultados')}>Recalcular notas</button>}
           {!rodada?.somente_leitura && !rodada?.resultado_liberado_em && <button className="primario" onClick={() => acao('liberar_resultados')}>Liberar devolutivas</button>}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import Acompanhamento from './Acompanhamento'
+import Resultados from './Resultados'
 import { supabase, rpc, type Rodada, type TipoRodada } from '../../lib/supabase'
 import { TIPO_RODADA, data } from '../../lib/format'
 
@@ -43,12 +45,22 @@ export default function Rodadas() {
   const [contagem, setContagem] = useState<{ total: number; porPerfil: Record<string, number>; semGestor: number } | null>(null)
   const [foraDoCiclo, setForaDoCiclo] = useState<{ nome: string; area: string | null; data_admissao: string | null; motivo: string | null }[]>([])
   const [verFora, setVerFora] = useState(false)
-  const [editando, setEditando] = useState<string | null>(null)
+  const [carregou, setCarregou] = useState(false)
+  // Rodada acessada: ?rodada=ID&aba=geral|status|resultados|editar (as opções ficam no topo e o conteúdo aparece embaixo)
+  const [params, setParams] = useSearchParams()
+  const selId = params.get('rodada')
+  const aba = params.get('aba') ?? 'geral'
+  const sel = lista.find((r) => r.id === selId)
+  const acessar = (id: string | null, a = 'geral') => {
+    setParams(() => { const n = new URLSearchParams(); if (id) { n.set('rodada', id); if (a !== 'geral') n.set('aba', a) } return n })
+    window.scrollTo({ top: 0 })
+  }
 
   async function carregar() {
     const { data } = await supabase.from('rodadas').select('*, etapas:rodada_etapas(*)').order('criado_em', { ascending: false })
     const l = (data as RodadaCompleta[]) ?? []
     setLista(l)
+    setCarregou(true)
     const ids = l.filter((r) => r.status !== 'historica' && r.status !== 'rascunho').map((r) => r.id)
     const [{ data: av }, { data: rp }, { data: rs }, { data: fx }] = await Promise.all([
       ids.length ? supabase.from('avaliacoes').select('rodada_id, status, grupo, aceite:aceites(aceito_em)').in('rodada_id', ids).neq('status', 'cancelada') : Promise.resolve({ data: [] }),
@@ -173,6 +185,95 @@ export default function Rodadas() {
     carregar()
   }
 
+  // Resumo da rodada: etapas com datas, participação e faixas (no cartão e na visão geral da rodada acessada)
+  function Resumo({ r }: { r: RodadaCompleta }) {
+    const atual = r.etapas.find((e) => e.status === 'aberta')
+    const ord = [...r.etapas].sort((a, b) => a.ordem - b.ordem)
+    const nn = numeros[r.id]
+    const pct = nn?.total ? Math.round((nn.feitas / nn.total) * 100) : null
+    const totRes = nn ? Object.values(nn.faixas).reduce((s2, x) => s2 + x, 0) : 0
+    return (
+      <>
+        {r.status === 'aberta' && atual && <span className="muted">Etapa {ord.indexOf(atual) + 1} de {ord.length}: <strong>{atual.nome}</strong>{atual.inicio ? ` · ${data(atual.inicio)} a ${data(atual.fim)}` : ''}</span>}
+        {r.status !== 'historica' && (
+          <ul className="etapas-datas">
+            {ord.map((e) => <li key={e.ordem} className={e.status === 'aberta' ? 'atual' : ''}><span>{e.ordem}. {e.nome}</span><span>{e.inicio ? `${data(e.inicio)} a ${data(e.fim)}` : 'sem data'}</span></li>)}
+          </ul>
+        )}
+        {r.status !== 'historica' && r.status !== 'rascunho' && nn && (
+          <>
+            <div className="linha entre" style={{ fontSize: 13 }}>
+              <span>{nn.part} participantes{nn.fora ? <span className="muted"> · {nn.fora} fora do ciclo</span> : null}</span>
+              <span><strong>{pct ?? 0}%</strong> {r.tipo === 'contratacao' ? 'com aceite' : 'concluído'} ({nn.feitas}/{nn.total})</span>
+            </div>
+            <div className="barra"><i className={pct == null ? 'n' : pct >= 80 ? 'v' : pct >= 50 ? 'a' : 'l'} style={{ width: `${pct ?? 0}%` }} /></div>
+          </>
+        )}
+        {r.tipo === 'avaliativo' && totRes > 0 && (
+          <>
+            <div className="mini-faixas" aria-label="Distribuição das faixas">
+              {faixasPadrao.map((f, i) => (nn!.faixas[f] ?? 0) > 0 && (
+                <span key={f} title={`${f}: ${nn!.faixas[f]}`} style={{ flex: nn!.faixas[f], background: ['#ea7b5e', '#ffefab', '#4ed8b0', '#1e756a'][i], color: i === 3 ? '#fff' : '#130c0e' }}>{nn!.faixas[f]}</span>
+              ))}
+            </div>
+            <span className="muted">{totRes} resultados · {r.resultado_liberado_em ? `devolutiva liberada em ${data(r.resultado_liberado_em)}` : 'devolutiva ainda não liberada'}</span>
+          </>
+        )}
+      </>
+    )
+  }
+
+  // Rodada acessada
+  if (selId) {
+    if (!sel) return (
+      <>
+        <button type="button" className="link" onClick={() => acessar(null)}>← Todas as rodadas</button>
+        <div className="card"><p className="muted">{carregou ? 'Rodada não encontrada.' : 'Carregando…'}</p></div>
+      </>
+    )
+    const r = sel
+    const ord = [...r.etapas].sort((a, b) => a.ordem - b.ordem)
+    const atual = ord.find((e) => e.status === 'aberta')
+    const abas: [string, string][] = [
+      ['geral', 'Visão geral'],
+      ...(r.status !== 'rascunho' && r.status !== 'historica' ? [['status', 'Status das avaliações'] as [string, string]] : []),
+      ...(r.status !== 'rascunho' ? [['resultados', r.tipo === 'avaliativo' ? 'Resultados' : 'Respostas'] as [string, string]] : []),
+      ...(r.status !== 'historica' ? [['editar', 'Editar'] as [string, string]] : []),
+    ]
+    const abaAtual = abas.some(([k]) => k === aba) ? aba : 'geral'
+    return (
+      <>
+        <div className="cabecalho">
+          <div>
+            <button type="button" className="link migalha" onClick={() => acessar(null)}>← Rodadas e resultados</button>
+            <h1>{r.nome}</h1>
+            <span className="linha" style={{ gap: 8 }}><span className={`pill ${STATUS_RODADA[r.status][1]}`}>{STATUS_RODADA[r.status][0]}</span><span className="muted">{TIPO_RODADA[r.tipo]}{r.status === 'aberta' && atual ? ` · etapa ${ord.indexOf(atual) + 1} de ${ord.length}: ${atual.nome}` : ''}</span></span>
+          </div>
+          <div className="linha">
+            {r.status === 'rascunho' && <button className="primario" onClick={() => abrirRodada(r.id)}>Abrir rodada</button>}
+            {r.status === 'aberta' && atual && ord.indexOf(atual) < ord.length - 1 && <button onClick={() => avancarEtapa(r)}>Fechar etapa</button>}
+            {r.status === 'aberta' && <button onClick={() => encerrarRodada(r)}>Encerrar rodada</button>}
+            {r.status === 'encerrada' && <button className="primario" onClick={() => reabrirRodada(r)}>Reabrir rodada</button>}
+          </div>
+        </div>
+        {msg && <div className={`aviso ${msg.c}`}>{msg.t}</div>}
+        <div className="seg" role="tablist" aria-label="Opções da rodada" style={{ alignSelf: 'flex-start' }}>
+          {abas.map(([k, rot]) => <button key={k} type="button" role="tab" aria-selected={abaAtual === k} onClick={() => acessar(r.id, k)}>{rot}</button>)}
+        </div>
+
+        {abaAtual === 'geral' && <section className="card rodada-geral"><Resumo r={r} /></section>}
+        {abaAtual === 'status' && <Acompanhamento key={r.id} embutido />}
+        {abaAtual === 'resultados' && <Resultados key={r.id} embutido />}
+        {abaAtual === 'editar' && (
+          <section className="card">
+            <h2>Editar rodada</h2>
+            <EditarRodada rodada={r} onFechar={(ok) => { acessar(r.id); if (ok) { setMsg({ t: `"${ok}" atualizada.`, c: 'ok' }); carregar() } }} />
+          </section>
+        )}
+      </>
+    )
+  }
+
   return (
     <>
       <div className="cabecalho">
@@ -225,56 +326,16 @@ export default function Rodadas() {
         <section key={anoG} className="card">
           <div className="ano-titulo">{anoG}</div>
           <div className="grade" style={{ ['--min' as string]: '300px' }}>
-            {lista.filter((r) => r.ano === anoG).sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo]).map((r) => {
-              const atual = r.etapas.find((e) => e.status === 'aberta')
-              const ord = [...r.etapas].sort((a, b) => a.ordem - b.ordem)
-              const nn = numeros[r.id]
-              const pct = nn?.total ? Math.round((nn.feitas / nn.total) * 100) : null
-              const totRes = nn ? Object.values(nn.faixas).reduce((s2, x) => s2 + x, 0) : 0
-              return (
-                <article key={r.id} className="rodada-card">
-                  <div className="topo topo-coluna">
-                    <span className="muted">{TIPO_RODADA[r.tipo]}</span><h3>{r.nome}</h3>
-                    <span className={`pill ${STATUS_RODADA[r.status][1]}`}>{STATUS_RODADA[r.status][0]}</span>
-                  </div>
-                  {r.status === 'aberta' && atual && <span className="muted">Etapa {ord.indexOf(atual) + 1} de {ord.length}: <strong>{atual.nome}</strong>{atual.inicio ? ` · ${data(atual.inicio)} a ${data(atual.fim)}` : ''}</span>}
-                  {r.status !== 'historica' && (
-                    <ul className="etapas-datas">
-                      {ord.map((e) => <li key={e.ordem} className={e.status === 'aberta' ? 'atual' : ''}><span>{e.ordem}. {e.nome}</span><span>{e.inicio ? `${data(e.inicio)} a ${data(e.fim)}` : 'sem data'}</span></li>)}
-                    </ul>
-                  )}
-                  {editando === r.id && <EditarRodada rodada={r} onFechar={(ok) => { setEditando(null); if (ok) { setMsg({ t: `"${ok}" atualizada.`, c: 'ok' }); carregar() } }} />}
-                  {r.status !== 'historica' && r.status !== 'rascunho' && nn && (
-                    <>
-                      <div className="linha entre" style={{ fontSize: 13 }}>
-                        <span>{nn.part} participantes{nn.fora ? <span className="muted"> · {nn.fora} fora do ciclo</span> : null}</span>
-                        <span><strong>{pct ?? 0}%</strong> {r.tipo === 'contratacao' ? 'com aceite' : 'concluído'} ({nn.feitas}/{nn.total})</span>
-                      </div>
-                      <div className="barra"><i className={pct == null ? 'n' : pct >= 80 ? 'v' : pct >= 50 ? 'a' : 'l'} style={{ width: `${pct ?? 0}%` }} /></div>
-                    </>
-                  )}
-                  {r.tipo === 'avaliativo' && totRes > 0 && (
-                    <>
-                      <div className="mini-faixas" aria-label="Distribuição das faixas">
-                        {faixasPadrao.map((f, i) => (nn!.faixas[f] ?? 0) > 0 && (
-                          <span key={f} title={`${f}: ${nn!.faixas[f]}`} style={{ flex: nn!.faixas[f], background: ['#ea7b5e', '#ffefab', '#4ed8b0', '#1e756a'][i], color: i === 3 ? '#fff' : '#130c0e' }}>{nn!.faixas[f]}</span>
-                        ))}
-                      </div>
-                      <span className="muted">{totRes} resultados · {r.resultado_liberado_em ? `devolutiva liberada em ${data(r.resultado_liberado_em)}` : 'devolutiva ainda não liberada'}</span>
-                    </>
-                  )}
-                  <div className="acoes">
-                    {r.status === 'rascunho' && <button className="primario pequeno" onClick={() => abrirRodada(r.id)}>Abrir rodada</button>}
-                    {r.status !== 'historica' && editando !== r.id && <button className="pequeno" onClick={() => setEditando(r.id)}>Editar</button>}
-                    {r.status !== 'rascunho' && r.status !== 'historica' && <Link className="botao pequeno" to={`/rh/acompanhamento?rodada=${r.id}`}>Status</Link>}
-                    {r.status !== 'rascunho' && <Link className="botao pequeno" to={`/rh/resultados?rodada=${r.id}`}>{r.tipo === 'avaliativo' ? 'Resultados' : 'Respostas'}</Link>}
-                    {r.status === 'aberta' && atual && ord.indexOf(atual) < ord.length - 1 && <button className="pequeno" onClick={() => avancarEtapa(r)}>Fechar etapa</button>}
-                    {r.status === 'aberta' && <button className="pequeno" onClick={() => encerrarRodada(r)}>Encerrar rodada</button>}
-                    {r.status === 'encerrada' && <button className="primario pequeno" onClick={() => reabrirRodada(r)}>Reabrir rodada</button>}
-                  </div>
-                </article>
-              )
-            })}
+            {lista.filter((r) => r.ano === anoG).sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo]).map((r) => (
+              <article key={r.id} className="rodada-card">
+                <div className="topo topo-coluna">
+                  <span className="muted">{TIPO_RODADA[r.tipo]}</span><h3>{r.nome}</h3>
+                  <span className={`pill ${STATUS_RODADA[r.status][1]}`}>{STATUS_RODADA[r.status][0]}</span>
+                </div>
+                <Resumo r={r} />
+                <div className="acoes"><button className="primario acessar" onClick={() => acessar(r.id)}>Acessar rodada</button></div>
+              </article>
+            ))}
           </div>
         </section>
       ))}

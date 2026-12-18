@@ -13,7 +13,8 @@ interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: s
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-export default function Acompanhamento() {
+// embutido: dentro de Rodadas e resultados > Acessar rodada (sem título e sem seletor; a rodada vem do endereço)
+export default function Acompanhamento({ embutido = false }: { embutido?: boolean }) {
   const { ehAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
   const [rodadas, setRodadas] = useState<Rodada[]>([])
@@ -35,7 +36,7 @@ export default function Acompanhamento() {
   useEffect(() => {
     supabase.from('perfis').select('id, nome').then(({ data }) => setPerfis(Object.fromEntries(((data as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome]))))
     // Só o que está em andamento: rodadas abertas do ano atual ou anteriores (nada encerrado nem de anos futuros)
-    supabase.from('rodadas').select('*').eq('status', 'aberta').lte('ano', new Date().getFullYear()).order('criado_em', { ascending: false }).then(async ({ data }) => {
+    ;(embutido ? supabase.from('rodadas').select('*').eq('id', rodadaId) : supabase.from('rodadas').select('*').eq('status', 'aberta').lte('ano', new Date().getFullYear()).order('criado_em', { ascending: false })).then(async ({ data }) => {
       const l = (data as Rodada[]) ?? []
       setRodadas(l)
       if ((!rodadaId || !l.some((r) => r.id === rodadaId)) && l[0]) {
@@ -108,7 +109,7 @@ export default function Acompanhamento() {
   return (
     <>
       <div className="cabecalho">
-        <div><div className="migalha">Visão Gente e Gestão</div><h1>Status das avaliações</h1>
+        <div>{!embutido && <><div className="migalha">Visão Gente e Gestão</div><h1>Status das avaliações</h1></>}
           {rodada && <span className="muted">{parts.length - naoEleg} participantes · {comPend} com pendência{naoEleg ? ` · ${naoEleg} fora do ciclo (não elegíveis)` : ''}</span>}</div>
         <div className="linha">
           <button onClick={exportar}>Exportar</button>
@@ -116,9 +117,9 @@ export default function Acompanhamento() {
         </div>
       </div>
       {msg && <div className="aviso info">{msg}</div>}
-      <section className="card" style={{ padding: '16px 20px' }}>
+      {!embutido && <section className="card" style={{ padding: '16px 20px' }}>
         <SeletorRodada rodadas={rodadas} valor={rodadaId} onChange={(id) => setParams({ rodada: id, situacao })} />
-      </section>
+      </section>}
 
       <section className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', padding: '16px 20px' }}>
         <label className="campo" style={{ flex: '2 1 240px', fontWeight: 400 }}>Buscar<input type="search" placeholder="Nome, e-mail ou cargo" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>

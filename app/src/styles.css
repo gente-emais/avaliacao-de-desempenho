@@ -546,3 +546,8 @@ tr.linha-sel td { background: var(--ok-bg); }
 .tabela-faixas th { text-transform: none; letter-spacing: 0; }
 .tabela-faixas th:first-child, .tabela-faixas td:first-child { width: 28%; }
 .tabela-faixas th { font-size: 11px; padding-left: 3px; padding-right: 3px; }
+
+/* Rodadas: um botão por cartão e a rodada acessada com as opções no topo */
+.rodada-card .acoes .acessar { width: 100%; justify-content: center; }
+.rodada-geral { gap: 12px; }
+button.link.migalha { padding: 0; min-height: 0; border: 0; background: none; cursor: pointer; }
