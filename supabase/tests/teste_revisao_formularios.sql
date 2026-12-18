@@ -12,6 +12,10 @@ insert into public.rodadas (id, nome, tipo, ano, status) values
 insert into public.rodada_formularios (rodada_id, perfil_id, formulario_id)
 select r.id, f.perfil_id, f.id from public.rodadas r, public.formularios f where r.nome like 'Feedback T%' and f.tipo_rodada = 'feedback' and f.ativo;
 
+-- a rodada aberta de 2026 já tem uma avaliação em andamento (não pode receber revisão)
+insert into public.pessoas (cpf, nome, ativo) values ('14142135651', 'Avaliado Fb', true);
+insert into public.avaliacoes (rodada_id, formulario_id, grupo, avaliado_id, avaliador_id, status)
+select '00000000-0000-0000-0000-00000000a026', f.id, 'gestor', p.id, p.id, 'em_andamento' from public.formularios f, public.pessoas p where f.tipo_rodada = 'feedback' and f.ativo and p.cpf = '14142135651';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e7', false);
 set role authenticated;
 -- R1: vigente em uso não pode ser editado
@@ -45,4 +49,15 @@ select 'R8a ' || (public.iniciar_revisao_formularios('feedback') is not null)::t
 select 'R8 forms=' || count(*) from public.formularios where tipo_rodada = 'feedback';
 select public.descartar_revisao_formularios((select id from public.formulario_revisoes where tipo_rodada = 'feedback' and situacao = 'rascunho'));
 select 'R9 forms=' || count(*) || ' rascunhos=' || (select count(*) from public.formulario_revisoes where situacao = 'rascunho') from public.formularios where tipo_rodada = 'feedback';
+-- R10: rodada aberta sem respostas pode receber a revisão; as avaliações passam para a nova versão
+reset role;
+insert into public.pessoas (cpf, nome, ativo) values ('31415926590', 'Avaliado Rev', true);
+insert into public.rodadas (id, nome, tipo, ano, status) values ('00000000-0000-0000-0000-00000000b026', 'Contr T 2026', 'contratacao', 2026, 'aberta');
+insert into public.rodada_formularios (rodada_id, perfil_id, formulario_id) select '00000000-0000-0000-0000-00000000b026', perfil_id, id from public.formularios where tipo_rodada = 'contratacao' and ativo;
+insert into public.avaliacoes (rodada_id, formulario_id, grupo, avaliado_id, avaliador_id)
+select '00000000-0000-0000-0000-00000000b026', f.id, 'gestor', p.id, p.id from public.formularios f, public.pessoas p where f.tipo_rodada = 'contratacao' and f.ativo and p.cpf = '31415926590';
+set role authenticated;
+select 'R10a ' || (public.iniciar_revisao_formularios('contratacao') is not null)::text;
+select 'R10 ' || public.concluir_revisao_formularios((select id from public.formulario_revisoes where tipo_rodada = 'contratacao' and situacao = 'rascunho'), '00000000-0000-0000-0000-00000000b026')::text;
+select 'R11 avaliacao v' || f.versao from public.avaliacoes a join public.formularios f on f.id = a.formulario_id where a.rodada_id = '00000000-0000-0000-0000-00000000b026';
 reset role;

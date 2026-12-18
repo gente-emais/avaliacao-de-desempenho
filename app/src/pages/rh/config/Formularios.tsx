@@ -287,9 +287,17 @@ function Concluir({ revisao, tipo, revForms, rodadas, onFeito, onErro }: {
   onFeito: (t: string) => void; onErro: (t: string) => void
 }) {
   const [mudancas, setMudancas] = useState<Mudanca[] | null>(null)
-  const naoAbertas = rodadas.filter((r) => r.status === 'rascunho')
-  const jaUsadas = rodadas.filter((r) => r.status !== 'rascunho' && r.status !== 'historica')
-  const [alvo, setAlvo] = useState<string>(naoAbertas[0]?.id ?? '')
+  // Pode receber a revisão: rodada ainda não aberta ou aberta sem nenhuma resposta
+  const [semResp, setSemResp] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    rodadas.filter((r) => r.status === 'aberta').forEach((r) => {
+      rpc<boolean>('rodada_sem_respostas', { p_rodada: r.id }).then((ok) => setSemResp((s) => ({ ...s, [r.id]: !!ok }))).catch(() => {})
+    })
+  }, [rodadas])
+  const naoAbertas = rodadas.filter((r) => r.status === 'rascunho' || (r.status === 'aberta' && semResp[r.id]))
+  const jaUsadas = rodadas.filter((r) => r.status !== 'rascunho' && r.status !== 'historica' && !(r.status === 'aberta' && semResp[r.id]))
+  const [alvo, setAlvo] = useState<string>('')
+  useEffect(() => { if (!alvo && naoAbertas[0]) setAlvo(naoAbertas[0].id) }, [naoAbertas.length])
   const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
@@ -323,8 +331,8 @@ function Concluir({ revisao, tipo, revForms, rodadas, onFeito, onErro }: {
     if (!window.confirm(`Concluir a revisão v${revisao.versao} de ${TIPO_RODADA[tipo]}?\n\nVale a partir de: ${nomeAlvo ?? 'próxima rodada que for criada'}.${jaUsadas.length ? `\nContinuam com a versão atual: ${jaUsadas.map((r) => r.nome).join(', ')}.` : ''}`)) return
     setSalvando(true)
     try {
-      const r = await rpc<{ rodadas_trocadas: number }>('concluir_revisao_formularios', { p_revisao: revisao.id, p_rodada: alvo || null })
-      onFeito(`Revisão v${revisao.versao} concluída: vale a partir de ${nomeAlvo ?? 'a próxima rodada criada'}${r.rodadas_trocadas ? ` (${r.rodadas_trocadas} formulário(s) de rodada ainda não aberta atualizados)` : ''}. O que já foi usado continua com a versão anterior.`)
+      const r = await rpc<{ rodadas_trocadas: number; avaliacoes_trocadas: number }>('concluir_revisao_formularios', { p_revisao: revisao.id, p_rodada: alvo || null })
+      onFeito(`Revisão v${revisao.versao} concluída: vale a partir de ${nomeAlvo ?? 'a próxima rodada criada'}${r.avaliacoes_trocadas ? ` (${r.avaliacoes_trocadas} formulários da rodada passaram para a versão revisada)` : ''}. O que já foi usado continua com a versão anterior.`)
     } catch (e) { onErro((e as Error).message) } finally { setSalvando(false) }
   }
 
@@ -354,13 +362,13 @@ function Concluir({ revisao, tipo, revForms, rodadas, onFeito, onErro }: {
 
       <label className="campo" style={{ maxWidth: 520 }}>A partir de qual rodada a revisão vale?
         <select value={alvo} onChange={(e) => setAlvo(e.target.value)}>
-          {naoAbertas.map((r) => <option key={r.id} value={r.id}>{r.nome} (ainda não aberta)</option>)}
+          {naoAbertas.map((r) => <option key={r.id} value={r.id}>{r.nome} ({r.status === 'aberta' ? 'aberta, ainda sem respostas' : 'ainda não aberta'})</option>)}
           <option value="">Próxima rodada que for criada</option>
         </select>
       </label>
       <div className="aviso neutro">
         {jaUsadas.length ? <>Continuam com a versão atual, sem nenhuma mudança: <strong>{jaUsadas.map((r) => r.nome).join(', ')}</strong>. </> : null}
-        Só rodadas que ainda não foram abertas podem receber a revisão. {alvo ? 'Rodadas ainda não abertas de anos anteriores à escolhida ficam com a versão atual.' : 'As rodadas ainda não abertas também passam a usar a revisão.'}
+        Só recebem a revisão rodadas ainda não abertas ou abertas sem nenhuma resposta; nessas, os formulários gerados passam para a versão revisada. {alvo ? 'Rodadas ainda não abertas de anos anteriores à escolhida ficam com a versão atual.' : 'As rodadas ainda não abertas também passam a usar a revisão.'}
       </div>
       <div className="linha"><button className="primario" disabled={salvando || !mudancas} onClick={concluir}>{salvando ? 'Concluindo…' : 'Concluir revisão'}</button></div>
     </section>
