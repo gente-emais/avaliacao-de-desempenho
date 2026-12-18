@@ -540,3 +540,7 @@ tr.linha-sel td { background: var(--ok-bg); }
 .ponto-faixa { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .tabela-faixas th { white-space: normal; font-size: 12px; line-height: 1.25; }
 .tabela-faixas td:first-child { font-weight: 600; }
+.tabela-box table.tabela-faixas { min-width: 0; width: 100%; table-layout: fixed; }
+.tabela-faixas th:first-child, .tabela-faixas td:first-child { width: 32%; }
+.tabela-faixas th, .tabela-faixas td { padding-left: 6px; padding-right: 6px; }
+.tabela-faixas th { text-transform: none; letter-spacing: 0; }
