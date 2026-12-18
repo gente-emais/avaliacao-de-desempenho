@@ -551,3 +551,4 @@ tr.linha-sel td { background: var(--ok-bg); }
 .rodada-card .acoes .acessar { width: 100%; justify-content: center; }
 .rodada-geral { gap: 12px; }
 button.link.migalha { padding: 0; min-height: 0; border: 0; background: none; cursor: pointer; }
+.rodada-card .barra, .rodada-geral .barra { flex: none; }
