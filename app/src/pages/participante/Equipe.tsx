@@ -103,8 +103,8 @@ export default function Equipe() {
                 <Link className="botao" to={`/pdi?pessoa=${p.id}`}>PDI</Link>
                 <button type="button" onClick={() => setHist({ id: p.id, nome: p.nome })}>Histórico</button>
                 <Link className="botao" to="/one-a-one">One a One</Link>
-                {rodadas.map((ro) => (
-                  <button type="button" key={ro.id} title={`Quem avalia: ${ro.nome}`} onClick={() => setVer({ rodada: ro.id, pessoa: p.id, nome: p.nome })}>Quem avalia: {TIPO_CURTO[ro.tipo]}</button>
+                {rodadas.map((ro, i) => (
+                  <button type="button" key={ro.id} className={rodadas.length % 2 === 1 && i === rodadas.length - 1 ? 'largo' : undefined} title={`Quem avalia: ${ro.nome}`} onClick={() => setVer({ rodada: ro.id, pessoa: p.id, nome: p.nome })}>Quem avalia: {TIPO_CURTO[ro.tipo]}</button>
                 ))}
                 {pendente
                   ? <Link className="botao primario largo" to={`/avaliacao/${pendente.id}`}>{pendente.status === 'pendente' ? 'Começar' : 'Continuar'}: {TIPO_CURTO[pendente.rodada.tipo]}</Link>
