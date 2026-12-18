@@ -8,8 +8,12 @@ import HistoricoRespostas from '../../components/HistoricoRespostas'
 import { data as dataBr } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 
-interface Linha { linha: number; situacao: string; mensagem: string | null; nome: string; cpf: string }
-interface Previa { importacao_id: string; gravado: boolean; lidas: number; rejeitadas: number; resumo: Record<string, number>; linhas: Linha[] }
+interface Diferenca { campo: string; rotulo: string; portal: string | null; planilha: string | null }
+interface Linha { linha: number; situacao: string; mensagem: string | null; nome: string; cpf: string; diferencas?: Diferenca[] }
+// Validação campo a campo: ficar com a planilha, manter o que está no portal ou editar o valor
+type Modo = 'planilha' | 'portal' | 'editar'
+type Decisao = { modo: Modo; valor?: string }
+interface Previa { importacao_id: string; gravado: boolean; lidas: number; rejeitadas: number; rodadas_ajustadas?: number; resumo: Record<string, number>; linhas: Linha[] }
 type PessoaLista = Pessoa & { user_id: string | null }
 
 const COLUNAS: [string, string][] = [
@@ -42,6 +46,8 @@ export default function Pessoas() {
   const [arquivo, setArquivo] = useState<string>('')
   const [linhas, setLinhas] = useState<Record<string, string>[]>([])
   const [previa, setPrevia] = useState<Previa | null>(null)
+  const [decisoes, setDecisoes] = useState<Record<number, Record<string, Decisao>>>({})
+  const [validadas, setValidadas] = useState<Set<number>>(new Set())
   const [inativar, setInativar] = useState(false)
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null)
   const [base, setBase] = useState<PessoaLista[]>([])
@@ -77,7 +83,7 @@ export default function Pessoas() {
   }
 
   async function lerArquivo(f: File) {
-    setMsg(null); setPrevia(null)
+    setMsg(null); setPrevia(null); setDecisoes({}); setValidadas(new Set())
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true })
     // Aceita também o arquivo de backup: usa a aba Colaboradores, se existir, e acha a linha do cabeçalho (a que tem CPF).
     const nomeAba = wb.SheetNames.find((n) => normal(n) === 'colaboradores') ?? wb.SheetNames[0]
@@ -111,10 +117,38 @@ export default function Pessoas() {
     const qtdInativar = previa?.resumo?.inativar ?? 0
     if (inativar && qtdInativar > 0 && !window.confirm(`Confirma inativar ${qtdInativar} pessoas que não vieram na planilha? Elas saem das próximas rodadas.`)) return
     try {
-      const r = await rpc<Previa>('importar_pessoas', { p_linhas: linhas, p_arquivo: arquivo, p_confirmar: true, p_inativar_ausentes: inativar })
-      setMsg({ t: `Base atualizada: ${r.lidas - r.rejeitadas} ${r.lidas - r.rejeitadas === 1 ? 'pessoa gravada' : 'pessoas gravadas'}${r.rejeitadas ? `, ${r.rejeitadas} com erro ficaram de fora` : ''}${inativar && qtdInativar ? `, ${qtdInativar} inativadas` : ''}.`, c: 'ok' })
-      setPrevia(null); setLinhas([]); setArquivo(''); setInativar(false); if (input.current) input.current.value = ''; carregarBase()
+      const r = await rpc<Previa>('importar_pessoas', { p_linhas: aplicarDecisoes(), p_arquivo: arquivo, p_confirmar: true, p_inativar_ausentes: inativar })
+      setMsg({ t: `Base atualizada: ${r.lidas - r.rejeitadas} ${r.lidas - r.rejeitadas === 1 ? 'pessoa gravada' : 'pessoas gravadas'}${r.rejeitadas ? `, ${r.rejeitadas} com erro ficaram de fora` : ''}${inativar && qtdInativar ? `, ${qtdInativar} inativadas` : ''}${r.rodadas_ajustadas ? `. Rodadas abertas ajustadas para quem mudou (${r.rodadas_ajustadas})` : ''}.`, c: 'ok' })
+      setPrevia(null); setLinhas([]); setArquivo(''); setInativar(false); setDecisoes({}); setValidadas(new Set()); if (input.current) input.current.value = ''; carregarBase()
     } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) }
+  }
+
+  // Planilha final: aplica o que o RH decidiu na validação de cada diferença
+  function aplicarDecisoes() {
+    return linhas.map((orig, i) => {
+      const ds = decisoes[i + 1]
+      if (!ds) return orig
+      const row: Record<string, unknown> = { ...orig }
+      const manter: string[] = []
+      Object.entries(ds).forEach(([campo, d]) => {
+        if (d.modo === 'portal') { manter.push(campo); return }
+        if (d.modo !== 'editar') return
+        const v = d.valor ?? ''
+        if (campo === 'gestor' || campo === 'gestor2') {
+          const [kId, kCpf, kNome] = campo === 'gestor' ? ['gestor_id', 'cpf_gestor', 'gestor_nome'] : ['gestor2_id', 'cpf_gestor_secundario', 'gestor2_nome']
+          row[kCpf] = ''; row[kId] = v; row[kNome] = v ? '' : 'nenhum'
+        } else if (campo === 'acesso_assistido') row.acesso_assistido = v === 'Sim' ? 'S' : 'N'
+        else row[campo] = v
+      })
+      if (manter.length) row._manter = manter
+      return row
+    })
+  }
+  const comDif = (previa?.linhas ?? []).filter((l) => l.linha > 0 && l.situacao !== 'erro' && (l.diferencas?.length ?? 0) > 0)
+  const faltam = comDif.filter((l) => !validadas.has(l.linha)).length
+  const decidir = (linha: number, campo: string, d: Decisao) => {
+    setDecisoes((x) => ({ ...x, [linha]: { ...(x[linha] ?? {}), [campo]: d } }))
+    setValidadas((v) => { const n = new Set(v); n.delete(linha); return n })
   }
 
   async function criarLogins() {
@@ -235,7 +269,8 @@ export default function Pessoas() {
                   </label>
                 )}
                 <div className="linha">
-                  <button className="primario" onClick={gravar} disabled={validas === 0}>Gravar {validas} linhas válidas</button>
+                  <button className="primario" onClick={gravar} disabled={validas === 0 || faltam > 0} title={faltam ? 'Valide as diferenças com o portal antes de gravar' : undefined}>Gravar {validas} linhas válidas</button>
+                  {faltam > 0 && <span className="pill pend">Faltam {faltam} {faltam === 1 ? 'pessoa' : 'pessoas'} para validar</span>}
                   <button onClick={() => { setPrevia(null); setLinhas([]); setArquivo('') }}>Cancelar</button>
                 </div>
               </>
@@ -251,11 +286,17 @@ export default function Pessoas() {
             <thead><tr><th>Situação</th><th>Linha</th><th>Colaborador</th><th>CPF</th><th>O que o sistema encontrou</th></tr></thead>
             <tbody>{pagPrevia.fatia.map((l, i) => (
               <tr key={i}><td><span className={`pill ${SITUACAO[l.situacao]?.[1]}`}>{SITUACAO[l.situacao]?.[0] ?? l.situacao}</span></td>
-                <td>{l.linha || '—'}</td><td><strong>{l.nome}</strong></td><td className="muted">{l.cpf}</td><td>{l.mensagem ?? (l.situacao === 'novo' ? 'Pessoa nova' : 'Dados atualizados')}</td></tr>
+                <td>{l.linha || '—'}</td><td><strong>{l.nome}</strong></td><td className="muted">{l.cpf}</td><td>{l.mensagem ?? (l.situacao === 'novo' ? 'Pessoa nova' : l.diferencas?.length ? `Muda: ${l.diferencas.map((d) => d.rotulo.toLowerCase()).join(', ')}` : 'Dados atualizados')}</td></tr>
             ))}</tbody>
           </table></div>
           <Paginacao total={previa.linhas.length} pagina={pagPrevia.pagina} onPagina={pagPrevia.setPagina} nome="linhas" />
         </section>
+      )}
+
+      {previa && comDif.length > 0 && (
+        <ValidarDiferencas linhas={comDif} decisoes={decisoes} validadas={validadas} perfis={perfis}
+          pessoas={base.filter((p) => p.ativo)} onDecidir={decidir}
+          onValidar={(ls) => setValidadas((v) => { const n = new Set(v); ls.forEach((l) => n.add(l)); return n })} />
       )}
 
       <div className="grade" style={{ ['--min' as string]: '180px' }}>
@@ -356,4 +397,85 @@ export default function Pessoas() {
 
 function Numero({ n, t, c }: { n: number; t: string; c: string }) {
   return <div style={{ borderRadius: 12, padding: 14, background: `var(--${c}-bg)`, color: `var(--${c})` }}><div style={{ fontSize: 26, fontWeight: 700 }}>{n}</div><div style={{ fontSize: 13 }}>{t}</div></div>
+}
+
+// Validação da importação: para cada pessoa que já está no portal e chega diferente na planilha,
+// mostra campo a campo o que está no portal e o que vem na planilha. O RH escolhe ou edita e valida.
+function ValidarDiferencas({ linhas, decisoes, validadas, perfis, pessoas, onDecidir, onValidar }: {
+  linhas: Linha[]; decisoes: Record<number, Record<string, Decisao>>; validadas: Set<number>
+  perfis: { id: number; nome: string }[]; pessoas: Pessoa[]
+  onDecidir: (linha: number, campo: string, d: Decisao) => void; onValidar: (linhas: number[]) => void
+}) {
+  const [soPendentes, setSoPendentes] = useState(true)
+  const lista = soPendentes ? linhas.filter((l) => !validadas.has(l.linha)) : linhas
+  const pag = usePagina(lista, [soPendentes, lista.length])
+  const fmt = (campo: string, v: string | null) => (v == null || v === '' ? '(vazio)' : campo === 'data_admissao' ? v.split('-').reverse().join('/') : v)
+  const editor = (l: Linha, d: Diferenca, dec: Decisao) => {
+    const valor = dec.valor ?? ''
+    const set = (v: string) => onDecidir(l.linha, d.campo, { modo: 'editar', valor: v })
+    if (d.campo === 'data_admissao') return <input type="date" value={valor} onChange={(e) => set(e.target.value)} aria-label={`${d.rotulo} de ${l.nome}`} />
+    if (d.campo === 'perfil') return <select value={valor} onChange={(e) => set(e.target.value)} aria-label={`${d.rotulo} de ${l.nome}`}><option value="">Escolha o perfil</option>{perfis.map((p) => <option key={p.id} value={p.nome}>{p.nome}</option>)}</select>
+    if (d.campo === 'acesso_assistido') return <select value={valor} onChange={(e) => set(e.target.value)} aria-label={`${d.rotulo} de ${l.nome}`}><option value="Não">Não</option><option value="Sim">Sim</option></select>
+    if (d.campo === 'gestor' || d.campo === 'gestor2') return (
+      <select value={valor} onChange={(e) => set(e.target.value)} aria-label={`${d.rotulo} de ${l.nome}`}>
+        <option value="">Sem gestor</option>
+        {pessoas.filter((p) => p.nome !== l.nome).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+      </select>
+    )
+    return <input value={valor} onChange={(e) => set(e.target.value)} maxLength={200} aria-label={`${d.rotulo} de ${l.nome}`} />
+  }
+  return (
+    <section className="card">
+      <div className="linha entre" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div><h2>3. Valide as diferenças com o portal</h2>
+          <span className="muted">{linhas.length} {linhas.length === 1 ? 'pessoa chega' : 'pessoas chegam'} diferente do cadastro atual. Para cada campo, fique com a planilha, mantenha o portal ou edite. A gravação só libera depois de validar todas.</span></div>
+        <div className="linha">
+          <label className="linha" style={{ fontSize: 14 }}><input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} style={{ minHeight: 0, width: 18, height: 18 }} /> Só as que faltam validar</label>
+          <button className="pequeno" onClick={() => onValidar(linhas.filter((l) => !validadas.has(l.linha)).map((l) => l.linha))}>Validar todas como estão</button>
+        </div>
+      </div>
+      {lista.length === 0 && <div className="aviso ok">Todas as diferenças foram validadas. Pode gravar.</div>}
+      {pag.fatia.map((l) => {
+        const ds = decisoes[l.linha] ?? {}
+        const incompleta = l.diferencas!.some((d) => ds[d.campo]?.modo === 'editar' && d.campo !== 'gestor' && d.campo !== 'gestor2' && !ds[d.campo]?.valor)
+        return (
+          <div key={l.linha} className={`validar-pessoa${validadas.has(l.linha) ? ' ok' : ''}`}>
+            <div className="linha entre" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div><strong>{l.nome}</strong> <span className="muted">· linha {l.linha} · {l.cpf}</span></div>
+              {validadas.has(l.linha)
+                ? <span className="pill ok">Validada</span>
+                : <button className="primario pequeno" disabled={incompleta} title={incompleta ? 'Preencha o valor editado' : undefined} onClick={() => onValidar([l.linha])}>Validar</button>}
+            </div>
+            <div className="tabela-box"><table>
+              <thead><tr><th>Campo</th><th>No portal</th><th>Na planilha</th><th>Usar</th></tr></thead>
+              <tbody>{l.diferencas!.map((d) => {
+                const dec = ds[d.campo] ?? { modo: 'planilha' as Modo }
+                return (
+                  <tr key={d.campo}>
+                    <td><strong>{d.rotulo}</strong></td>
+                    <td className={dec.modo === 'portal' ? 'escolhido' : 'muted'}>{fmt(d.campo, d.portal)}</td>
+                    <td className={dec.modo === 'planilha' ? 'escolhido' : 'muted'}>{fmt(d.campo, d.planilha)}</td>
+                    <td>
+                      <div className="seg" role="radiogroup" aria-label={`O que usar em ${d.rotulo}`}>
+                        {(['planilha', 'portal', 'editar'] as Modo[]).map((m) => (
+                          <button key={m} type="button" role="radio" aria-checked={dec.modo === m}
+                            onClick={() => onDecidir(l.linha, d.campo, m === 'editar'
+                              ? { modo: 'editar', valor: d.campo === 'gestor' || d.campo === 'gestor2' ? (pessoas.find((p) => p.nome === (d.planilha ?? d.portal))?.id ?? '') : d.campo === 'perfil' || d.campo === 'acesso_assistido' ? (d.planilha ?? d.portal ?? '') : (d.planilha ?? '') }
+                              : { modo: m })}>
+                            {m === 'planilha' ? 'Planilha' : m === 'portal' ? 'Portal' : 'Editar'}
+                          </button>
+                        ))}
+                      </div>
+                      {dec.modo === 'editar' && <div style={{ marginTop: 6 }}>{editor(l, d, dec)}</div>}
+                    </td>
+                  </tr>
+                )
+              })}</tbody>
+            </table></div>
+          </div>
+        )
+      })}
+      <Paginacao total={lista.length} pagina={pag.pagina} onPagina={pag.setPagina} nome="pessoas" />
+    </section>
+  )
 }
