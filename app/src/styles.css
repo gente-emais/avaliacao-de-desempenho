@@ -561,3 +561,6 @@ button.link.migalha { padding: 0; min-height: 0; border: 0; background: none; cu
 .form-pergunta.mud-nova { border-left-color: var(--verde-escuro); }
 .form-pergunta.mud-removida { border-left-color: var(--erro); }
 .form-num { width: 26px; height: 26px; border-radius: 50%; background: var(--gelo); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--cinza-verde); }
+.perfis-ciclo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.perfis-ciclo .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borda-forte); background: #fff; cursor: pointer; }
+.perfis-ciclo .chip:not(.on) { text-decoration: line-through; color: var(--muted); }

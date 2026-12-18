@@ -55,6 +55,21 @@ export default function Formularios() {
   const [verInativas, setVerInativas] = useState(false)
   const [concluindo, setConcluindo] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  const [perfis, setPerfis] = useState<{ id: number; nome: string; fora_dos_ciclos: TipoRodada[] }[]>([])
+  const carregarPerfis = () => supabase.from('perfis').select('id, nome, fora_dos_ciclos').order('ordem').order('id')
+    .then(({ data }) => setPerfis((data as { id: number; nome: string; fora_dos_ciclos: TipoRodada[] }[]) ?? []))
+  useEffect(() => { carregarPerfis() }, [])
+  async function participacao(pf: { id: number; nome: string }, participa: boolean) {
+    const txt = participa
+      ? `${pf.nome} volta a participar do ${TIPO_RODADA[tipo]}? Nas rodadas abertas desse tipo, essas pessoas voltam a receber os formulários.`
+      : `Tirar ${pf.nome} do ${TIPO_RODADA[tipo]}? Nas rodadas abertas desse tipo, essas pessoas ficam fora do ciclo e o que estiver pendente sobre elas é cancelado. O que já foi respondido fica guardado.`
+    if (!window.confirm(txt)) return
+    try {
+      const r = await rpc<{ pessoas_ajustadas: number }>('definir_participacao_perfil', { p_perfil: pf.id, p_tipo: tipo, p_participa: participa })
+      setMsg({ t: `${pf.nome} ${participa ? 'volta a participar' : 'fora'} do ${TIPO_RODADA[tipo]}${r.pessoas_ajustadas ? ` (${r.pessoas_ajustadas} pessoas ajustadas nas rodadas abertas)` : ''}.`, c: 'ok' })
+      carregarPerfis()
+    } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) }
+  }
 
   const rascunho = revisoes.find((r) => r.situacao === 'rascunho') ?? null
   const forms = modo === 'revisao' ? revForms : vigentes
@@ -173,6 +188,23 @@ export default function Formularios() {
               </div>}
         </div>
 
+        {modo === 'vigente' && perfis.length > 0 && (
+          <div className="perfis-ciclo">
+            <span className="muted">Perfis que participam do {TIPO_RODADA[tipo]}:</span>
+            {perfis.map((pf) => {
+              const dentro = !pf.fora_dos_ciclos?.includes(tipo)
+              return (
+                <label key={pf.id} className={`chip${dentro ? ' on' : ''}`} title={dentro ? 'Participa' : 'Fora deste ciclo'}>
+                  <input type="checkbox" checked={dentro} onChange={(e) => participacao(pf, e.target.checked)} style={{ minHeight: 0, width: 14, height: 14 }} />
+                  {pf.nome}
+                </label>
+              )
+            })}
+          </div>
+        )}
+        {modo === 'vigente' && atual && perfis.find((pf) => pf.id === atual.perfil_id)?.fora_dos_ciclos?.includes(tipo) && (
+          <div className="aviso pend">Este perfil está fora do {TIPO_RODADA[tipo]}: o formulário abaixo não é aplicado enquanto ele não voltar a participar.</div>
+        )}
         {modo === 'vigente' && (
           <div className="aviso neutro">
             A versão vigente é só para consulta: o que já foi usado em rodadas não muda. Para alterar perguntas, clique em <strong>{rascunho ? `Revisão v${rascunho.versao}` : 'Revisar perguntas'}</strong>.
