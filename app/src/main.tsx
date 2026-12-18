@@ -19,7 +19,8 @@ const Rodadas = lazy(() => import('./pages/rh/Rodadas'))
 const Acompanhamento = lazy(() => import('./pages/rh/Acompanhamento'))
 const Resultados = lazy(() => import('./pages/rh/Resultados'))
 const Configuracao = lazy(() => import('./pages/rh/Configuracao'))
-const PainelEstrategico = lazy(() => import('./pages/rh/PainelEstrategico'))
+const PainelRodadas = lazy(() => import('./pages/rh/PainelRodadas'))
+const PainelDesenvolvimento = lazy(() => import('./pages/rh/PainelDesenvolvimento'))
 const PdiColaboradores = lazy(() => import('./pages/rh/PdiColaboradores'))
 const Organograma = lazy(() => import('./pages/rh/Organograma'))
 import Visoes from './pages/Visoes'
@@ -66,7 +67,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="resultado" element={<MeuResultado />} />
             <Route path="pdi" element={<Pdi />} />
             <Route path="one-a-one" element={<OneAOne />} />
-            <Route path="rh" element={<Protegido rh><PainelEstrategico /></Protegido>} />
+            <Route path="rh" element={<Protegido rh><PainelRodadas /></Protegido>} />
+            <Route path="rh/desenvolvimento" element={<Protegido rh><PainelDesenvolvimento /></Protegido>} />
             <Route path="rh/pessoas" element={<Protegido rh><Pessoas /></Protegido>} />
             <Route path="rh/rodadas" element={<Protegido rh><Rodadas /></Protegido>} />
             <Route path="rh/acompanhamento" element={<Protegido rh><Acompanhamento /></Protegido>} />

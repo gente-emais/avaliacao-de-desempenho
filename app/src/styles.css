@@ -533,3 +533,10 @@ tr.linha-sel td { background: var(--ok-bg); }
 .equipe-acoes > .botao, .equipe-acoes > button { min-height: 38px; padding: 0 10px; font-size: 13px; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .equipe-acoes .largo { grid-column: 1 / -1; }
 .equipe-sem-pendencia { font-size: 12px; text-align: center; padding: 8px 0 0; }
+
+/* Painel estratégico em duas telas (Rodadas e Desenvolvimento) */
+.painel-duas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; }
+.painel-duas .etapa.continuo { min-height: 64px; }
+.ponto-faixa { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.tabela-faixas th { white-space: normal; font-size: 12px; line-height: 1.25; }
+.tabela-faixas td:first-child { font-weight: 600; }

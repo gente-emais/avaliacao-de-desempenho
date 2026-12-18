@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { LIMITE } from '../../components/VerMais'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import Paginacao, { usePagina } from '../../components/Paginacao'
 import { rpc } from '../../lib/supabase'
 import { baixarCsv, data } from '../../lib/format'
-import LembreteBackup from '../../components/LembreteBackup'
+import { carregarLideres, listaDiretorias, montarDiretoriaDe, type Diretoria } from '../../lib/diretorias'
 
-// Painel estratégico da AVD: jornada por etapa, indicadores, funil, faixas, liderança, desenvolvimento e pontos de atenção.
+// Base comum das duas telas do painel estratégico (Rodadas e Desenvolvimento):
+// carga dos dados, filtros (ano, diretoria e gestor), cálculo dos indicadores e a gaveta de detalhamento.
 // Todo cartão é clicável e abre o detalhamento (com exportação).
 
 interface P { id: string; nome: string; area: string | null; cargo: string | null; gestor_id: string | null; perfil: string | null }
 interface Av { tipo: string; grupo: string; status: string; avaliado: string; avaliador: string; aceite: boolean }
-interface Dados {
+export interface Dados {
   ano: number; anos: number[]
   rodadas: { id: string; tipo: string; nome: string; status: string; liberado: boolean }[]
   pessoas: P[]; avaliacoes: Av[]
@@ -23,8 +23,8 @@ interface Dados {
   pdi: { pessoa: string; status: string; horas: number | null; fim: string }[]
   diario?: { pessoa_id: string; registros: number; compartilhados: number; comentados: number; usados: number }[]
 }
-type Cel = string | number
-interface Detalhe { titulo: string; sub?: string; acoes?: string[]; colunas: string[]; linhas: Cel[][] }
+export type Cel = string | number
+export interface Detalhe { titulo: string; sub?: string; acoes?: string[]; colunas: string[]; linhas: Cel[][] }
 
 // Matriz 9box oficial Emais: [resultados][competências] com número, nome e encaminhamento de cada box
 interface Box { num: number; nome: string; bg: string; fg: string; acoes: string[] }
@@ -46,196 +46,20 @@ const BOX: Box[][] = [
   ],
 ]
 
-const COR_FAIXA = ['#ea7b5e', '#ffefab', '#4ed8b0', '#1e756a']
-const TXT_FAIXA = ['#130c0e', '#130c0e', '#130c0e', '#ffffff']
+export const COR_FAIXA = ['#ea7b5e', '#ffefab', '#4ed8b0', '#1e756a']
+export const TXT_FAIXA = ['#130c0e', '#130c0e', '#130c0e', '#ffffff']
 const GRUPO_AV: Record<string, string> = { auto: 'Pré-work e autoavaliação', gestor: 'Avaliação do gestor', lider: 'Avalia o gestor', par: 'Pares' }
 const GRUPO_FB: Record<string, string> = { gestor: 'Registro do gestor', auto: 'Resposta do colaborador' }
 const STATUS_TXT: Record<string, string> = { pendente: 'Não iniciada', em_andamento: 'Em andamento', enviada: 'Aguardando revisão', concluida: 'Concluída' }
 const feito = (s: string) => s === 'concluida' || s === 'enviada'
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null)
-const sem = (p: number | null) => (p == null ? 'n' : p >= 80 ? 'v' : p >= 50 ? 'a' : 'l')
-const fmt = (n: number | null | undefined, c = 2) => (n == null ? '—' : Number(n).toFixed(c).replace('.', ','))
+export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null)
+export const sem = (p: number | null) => (p == null ? 'n' : p >= 80 ? 'v' : p >= 50 ? 'a' : 'l')
+export const fmt = (n: number | null | undefined, c = 2) => (n == null ? '—' : Number(n).toFixed(c).replace('.', ','))
 const DIAS = (d: string) => Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 86400000)
-
-export default function PainelEstrategico() {
-  const [ano, setAno] = useState(new Date().getFullYear())
-  const [d, setD] = useState<Dados | null>(null)
-  const [erro, setErro] = useState('')
-  const [area, setArea] = useState('')
-  const [gestor, setGestor] = useState('')
-  const [det, setDet] = useState<Detalhe | null>(null)
-  const [pgAreas, setPgAreas] = useState(1)
-  const [pgAlertas, setPgAlertas] = useState(1)
-  useEffect(() => { setPgAreas(1); setPgAlertas(1) }, [ano, area, gestor])
-  const raiz = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    setD(null); setErro('')
-    Promise.all([
-      rpc<Dados>('painel_estrategico', { p_ano: ano }),
-      rpc<Dados['diario']>('diario_indicadores', { p_ano: ano }).catch(() => []),
-    ]).then(([x, di]) => setD({ ...x, diario: di ?? [] })).catch((e) => setErro((e as Error).message))
-  }, [ano])
-
-  const c = useMemo(() => (d ? calcular(d, area, gestor) : null), [d, area, gestor])
-  if (erro) return <div className="aviso erro">{erro}</div>
-  if (!d || !c) return <><Cabecalho /><div className="card"><p>Carregando…</p></div></>
-
-  const nome = c.nome
-  const abrir = (x: Detalhe) => setDet(x)
-  const areas = [...new Set(d.pessoas.map((p) => p.area).filter(Boolean))].sort() as string[]
-  const gestoresLista = [...new Set(d.pessoas.map((p) => p.gestor_id).filter(Boolean))].map((g) => ({ id: g as string, nome: nome(g) })).sort((a, b) => a.nome.localeCompare(b.nome))
-
-  function Cabecalho() {
-    return (
-      <div className="cabecalho">
-        <div><div className="migalha">Visão Gente e Gestão</div><h1>Painel estratégico da AVD</h1></div>
-        <div className="linha">
-          <select value={ano} onChange={(e) => setAno(Number(e.target.value))} aria-label="Ano">
-            {(d?.anos.length ? d.anos : [ano]).map((a) => <option key={a} value={a}>Ano: {a}</option>)}
-          </select>
-          {d && <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Área"><option value="">Área: todas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>}
-          {d && <select value={gestor} onChange={(e) => setGestor(e.target.value)} aria-label="Gestor"><option value="">Gestor: todos</option>{gestoresLista.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select>}
-          <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : raiz.current?.requestFullscreen())}>Modo TV</button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div ref={raiz} className="estrategico">
-      <Cabecalho />
-      <LembreteBackup />
-
-      <section className="card">
-        <div className="linha entre"><h2>Jornada da AVD · gestão à vista de cada etapa</h2><span className="muted">Clique em uma etapa para ver o detalhe</span></div>
-        <div className="trilha">
-          {c.jornada.map((j, i) => (
-            <div key={j.chave} className="passo">
-              <span className={`passo-num${j.pct == null ? ' off' : ''}`}>{i + 1}</span>
-              <button className="etapa" onClick={() => abrir(j.detalhe)} disabled={j.pct == null && !j.detalhe.linhas.length}>
-                <strong style={{ fontSize: 17 }}>{j.nome}</strong>
-                <span className="muted">{j.desc}</span>
-                <span className="etapa-p">{j.pct == null ? '—' : `${j.pct}%`}</span>
-                <Barra p={j.pct} />
-                <span className={`tag t${sem(j.pct)}`}>{j.resumo}</span>
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="grade" style={{ ['--min' as string]: '280px' }}>
-          {c.continuos.map((j) => (
-            <button key={j.chave} className="etapa continuo" onClick={() => abrir(j.detalhe)}>
-              <span><span className="etapa-n">Contínuo</span><br /><strong>{j.nome}</strong></span>
-              <span style={{ textAlign: 'right' }}><span className="etapa-p" style={{ fontSize: 24 }}>{j.pct == null ? '—' : `${j.pct}%`}</span><br /><span className={`tag t${sem(j.pct)}`}>{j.resumo}</span></span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div className="kpis">
-        {c.kpis.map((k) => (
-          <button key={k.t} className="kpi-card" onClick={() => abrir(k.detalhe)}>
-            <span className="kpi-t">{k.t}</span><span className="kpi-n">{k.v}</span><span className="muted">{k.d}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="grade" style={{ ['--min' as string]: '420px' }}>
-        <section className="card">
-          <h2>Funil do Ciclo Avaliativo</h2>
-          {c.funil.length === 0 && <p className="muted">Nenhum Ciclo Avaliativo aberto ou encerrado em {ano}.</p>}
-          {c.funil.map((f) => (
-            <button key={f.nome} className="funil-linha" onClick={() => abrir(f.detalhe)}>
-              <span>{f.nome}</span><Barra p={f.pct} alto /><b>{f.pct ?? 0}%</b>
-            </button>
-          ))}
-          {c.gargalo && <span className="muted">{c.gargalo}</span>}
-        </section>
-
-        <section className="card">
-          <h2>Distribuição das faixas · evolução</h2>
-          {c.evolucao.map((e) => (
-            <div key={e.ano} className="dist-linha">
-              <span>{e.ano}</span>
-              <div className="pilha">
-                {e.partes.map((p) => p.n > 0 && (
-                  <button key={p.faixa} style={{ flex: p.n, background: COR_FAIXA[p.i] ?? '#dbe4f0', color: TXT_FAIXA[p.i] ?? '#130c0e' }}
-                    title={`${p.faixa}: ${p.n}`} onClick={() => abrir(p.detalhe)}>{p.n}</button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="legenda">{d.faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i] }} />{f.nome}</span>)}</div>
-          {c.porArea.ano && (
-            <>
-              <h3>Faixas por área · {c.porArea.ano}</h3>
-              <div className="tabela-box"><table>
-                <thead><tr><th>Área</th>{d.faixas.map((f) => <th key={f.nome} className="c">{f.nome}</th>)}</tr></thead>
-                <tbody>{[...c.porArea.linhas].sort((a, b) => b.n.reduce((t, x) => t + x, 0) - a.n.reduce((t, x) => t + x, 0)).slice((pgAreas - 1) * LIMITE, pgAreas * LIMITE).map((l) => (
-                  <tr key={l.area} className="clicavel" onClick={() => abrir(l.detalhe)}><td>{l.area}</td>{l.n.map((n, i) => <td key={i} className="c">{n}</td>)}</tr>
-                ))}</tbody>
-              </table></div>
-              <Paginacao total={c.porArea.linhas.length} pagina={pgAreas} onPagina={setPgAreas} nome="áreas" />
-            </>
-          )}
-        </section>
-      </div>
-
-
-      <div className="grade" style={{ ['--min' as string]: '320px' }}>
-        <section className="card">
-          <h2>Desenvolvimento · PDI por faixa</h2>
-          {!c.pdiFaixa.ano && <p className="muted">Sem resultados para cruzar com o PDI.</p>}
-          {c.pdiFaixa.linhas.map((l) => (
-            <button key={l.faixa} className="funil-linha" onClick={() => abrir(l.detalhe)}>
-              <span>{l.faixa}</span><Barra p={pct(l.com, l.tot)} /><b>{l.com}/{l.tot}</b>
-            </button>
-          ))}
-          <span className="muted">Faixas de {c.pdiFaixa.ano ?? '—'} × PDI de {ano} · objetivos concluídos: {c.pdiTotais.conc} de {c.pdiTotais.tot} · {fmt(c.pdiTotais.hc, 0)} h de {fmt(c.pdiTotais.ht, 0)} h</span>
-        </section>
-
-        <section className="card nove-card">
-          <h2>Matriz 9box</h2>
-          <p className="muted">{c.nine.ano ? `Competências pela faixa de ${c.nine.ano}. Resultados pela evolução de ${c.nine.anterior} para ${c.nine.ano}. Clique no box para ver as pessoas e o encaminhamento.` : 'Precisa de resultados em dois ciclos.'}</p>
-          <div className="nove">
-            <span className="eixo-y">Resultados →</span>
-            <span className="nove-faixa-y" style={{ gridRow: 1 }}>Atingido</span>
-            <span className="nove-faixa-y" style={{ gridRow: 2 }}>Próximo ao esperado</span>
-            <span className="nove-faixa-y" style={{ gridRow: 3 }}>Abaixo do esperado</span>
-            {c.nine.celulas.map((q, i) => (
-              <button key={q.id} className="nove-c" style={{ background: q.bg, color: q.fg, gridRow: Math.floor(i / 3) + 1, gridColumn: (i % 3) + 3 }} onClick={() => abrir(q.detalhe)} title={`Box ${q.num}: ${q.nome}`}>
-                <i className="nove-num">{q.num}</i><b>{q.n}</b><span>{q.nome}</span>
-              </button>
-            ))}
-            <span className="nove-faixa-x" style={{ gridColumn: 3 }}>A desenvolver</span>
-            <span className="nove-faixa-x" style={{ gridColumn: 4 }}>Em desenvolvimento</span>
-            <span className="nove-faixa-x" style={{ gridColumn: 5 }}>Desenvolvido e Referência</span>
-            <span className="eixo-x">Competências →</span>
-          </div>
-          {c.nine.semHistorico > 0 && <span className="muted">{c.nine.semHistorico} {c.nine.semHistorico === 1 ? "pessoa" : "pessoas"} sem resultado no ciclo anterior {c.nine.semHistorico === 1 ? "fica" : "ficam"} fora da matriz.</span>}
-        </section>
-
-        <section className="card">
-          <h2>Pontos de atenção</h2>
-          {c.alertas.length === 0 && <p className="em-dia">✓ Nenhum ponto de atenção com os filtros atuais.</p>}
-          {c.alertas.slice((pgAlertas - 1) * LIMITE, pgAlertas * LIMITE).map((a, i) => (
-            <button key={i} className="alerta" onClick={() => abrir(a.detalhe)}>
-              <span className={`tag t${a.nivel}`}>{a.tag}</span><span>{a.texto}</span>
-            </button>
-          ))}
-          <Paginacao total={c.alertas.length} pagina={pgAlertas} onPagina={setPgAlertas} nome="pontos de atenção" />
-        </section>
-      </div>
-
-      {det && <GavetaDetalhe key={det.titulo} det={det} onFechar={() => setDet(null)} />}
-    </div>
-  )
-}
 
 // Gaveta de detalhamento: busca por nome (ou qualquer texto) e filtros pelas colunas com poucas opções
 const semAcento = (t: Cel) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }) {
+export function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }) {
   const [busca, setBusca] = useState('')
   const [filtros, setFiltros] = useState<Record<number, string>>({})
   const opcoes = det.colunas.map((_, j) => {
@@ -288,15 +112,14 @@ function GavetaDetalhe({ det, onFechar }: { det: Detalhe; onFechar: () => void }
   )
 }
 
-function Barra({ p, alto }: { p: number | null; alto?: boolean }) {
+export function Barra({ p, alto }: { p: number | null; alto?: boolean }) {
   return <div className={`barra${alto ? ' alta' : ''}`}><i className={sem(p)} style={{ width: `${p ?? 0}%` }} /></div>
 }
 
-// ---------- Cálculo dos indicadores (com o detalhamento de cada um) ----------
-export function calcular(d: Dados, area: string, gestorSel: string) {
+export function calcular(d: Dados, dirDe: (id: string) => Diretoria, dir: string, gestorSel: string) {
   const todos = new Map(d.pessoas.map((p) => [p.id, p]))
   const nome = (id: string | null | undefined) => (id ? todos.get(id)?.nome ?? '—' : '—')
-  const pessoas = d.pessoas.filter((p) => (!area || p.area === area) && (!gestorSel || p.gestor_id === gestorSel))
+  const pessoas = d.pessoas.filter((p) => (!dir || dirDe(p.id).id === dir) && (!gestorSel || p.gestor_id === gestorSel))
   const ids = new Set(pessoas.map((p) => p.id))
   const dono = (a: Av) => (a.grupo === 'lider' ? a.avaliador : a.avaliado)
   const av = d.avaliacoes.filter((a) => ids.has(dono(a)))
@@ -358,7 +181,7 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
   const anoGap = anosRes.find((a) => d.resultados.some((r) => r.ano === a && r.auto != null && ids.has(r.pessoa)))
   const gaps = d.resultados.filter((r) => r.ano === anoGap && r.auto != null && r.nota != null && ids.has(r.pessoa))
   const gapMedio = gaps.length ? gaps.reduce((s, r) => s + (Number(r.auto) - Number(r.nota)), 0) / gaps.length : null
-  const lid = d.lideranca.filter((l) => l.media != null && (gestorSel ? l.gestor === gestorSel : gestoresIds.includes(l.gestor) || !area))
+  const lid = d.lideranca.filter((l) => l.media != null && (gestorSel ? l.gestor === gestorSel : gestoresIds.includes(l.gestor) || !dir))
   const indice = lid.length ? lid.reduce((s, l) => s + Number(l.media) * l.respondentes, 0) / lid.reduce((s, l) => s + l.respondentes, 0) : null
   const pend = av.filter((a) => !feito(a.status))
   const detFb = (titulo: string): Detalhe => ({ titulo, colunas: ['Colaborador', 'Área', 'Gestor', 'Recebeu no prazo?', 'Concorda?'],
@@ -404,11 +227,11 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
   })
   const anoArea = anosRes[0]
   const rsArea = d.resultados.filter((r) => r.ano === anoArea && ids.has(r.pessoa))
-  const areasRes = [...new Set(rsArea.map((r) => P(r.pessoa)?.area ?? '—'))].sort()
-  const porArea = { ano: anoArea, linhas: areasRes.map((ar) => {
-    const l = rsArea.filter((r) => (P(r.pessoa)?.area ?? '—') === ar)
-    return { area: ar, n: d.faixas.map((f) => l.filter((r) => r.faixa === f.nome).length),
-      detalhe: { titulo: `${ar} · ${anoArea}`, colunas: ['Colaborador', 'Gestor', 'Faixa', 'Nota'], linhas: l.map((r) => [nome(r.pessoa), nome(P(r.pessoa)?.gestor_id), r.faixa ?? '—', fmt(r.nota)] as Cel[]) } }
+  const dirsRes = [...new Set(rsArea.map((r) => dirDe(r.pessoa).titulo))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const porDir = { ano: anoArea, linhas: dirsRes.map((dt) => {
+    const l = rsArea.filter((r) => dirDe(r.pessoa).titulo === dt)
+    return { dir: dt, n: d.faixas.map((f) => l.filter((r) => r.faixa === f.nome).length),
+      detalhe: { titulo: `${dt} · ${anoArea}`, colunas: ['Colaborador', 'Área', 'Gestor', 'Faixa', 'Nota'], linhas: l.map((r) => [...linhaPessoa(r.pessoa), r.faixa ?? '—', fmt(r.nota)] as Cel[]) } }
   }) }
 
   // Liderança por gestor
@@ -441,17 +264,9 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
     }
   }).sort((a, b) => (a.av.p ?? 101) - (b.av.p ?? 101))
 
-  // PDI por faixa
+  // PDI × faixas (só para o ponto de atenção de quem está na primeira faixa sem PDI)
   const anoPdi = anosRes[0]
   const rsPdi = d.resultados.filter((r) => r.ano === anoPdi && ids.has(r.pessoa))
-  const pdiFaixa = { ano: anoPdi, linhas: d.faixas.map((f) => {
-    const l = rsPdi.filter((r) => r.faixa === f.nome)
-    return { faixa: f.nome, tot: l.length, com: l.filter((r) => pdiPessoas.has(r.pessoa)).length,
-      detalhe: { titulo: `PDI · ${f.nome} (${anoPdi})`, colunas: ['Colaborador', 'Área', 'Gestor', 'Tem PDI?'], linhas: l.map((r) => [...linhaPessoa(r.pessoa), pdiPessoas.has(r.pessoa) ? 'Sim' : 'Não'] as Cel[]).sort((a, b) => String(a[3]).localeCompare(String(b[3]))) } }
-  }).filter((l) => l.tot > 0) }
-  const pdiF = d.pdi.filter((x) => ids.has(x.pessoa))
-  const pdiTotais = { tot: pdiF.length, conc: pdiF.filter((x) => x.status === 'concluido').length,
-    ht: pdiF.reduce((s, x) => s + Number(x.horas ?? 0), 0), hc: pdiF.filter((x) => x.status === 'concluido').reduce((s, x) => s + Number(x.horas ?? 0), 0) }
 
   // Matriz 9box: competências = faixa no último ciclo; resultados = evolução em relação ao ciclo anterior
   const [aT, aAnt] = anosRes
@@ -475,28 +290,80 @@ export function calcular(d: Dados, area: string, gestorSel: string) {
   const nine = { ano: pares.length ? aT : undefined, anterior: aAnt, celulas, semHistorico: comAtual.length - pares.length }
 
   // Pontos de atenção
-  const alertas: { tag: string; nivel: string; texto: string; detalhe: Detalhe }[] = []
+  // tela: 'rodadas' (contratação, feedback e prazos das rodadas abertas) ou 'desenv' (PDI, liderança, One a One)
+  const alertas: { tela: 'rodadas' | 'desenv'; tag: string; nivel: string; texto: string; detalhe: Detalhe }[] = []
   const semPdi = rsPdi.filter((r) => iFaixa(r.faixa) === 0 && !pdiPessoas.has(r.pessoa))
-  if (semPdi.length) alertas.push({ tag: 'PDI', nivel: 'l', texto: `${semPdi.length} em ${d.faixas[0]?.nome} sem PDI em ${d.ano}`,
+  if (semPdi.length) alertas.push({ tela: 'desenv', tag: 'PDI', nivel: 'l', texto: `${semPdi.length} em ${d.faixas[0]?.nome} sem PDI em ${d.ano}`,
     detalhe: { titulo: `${d.faixas[0]?.nome} sem PDI`, colunas: ['Colaborador', 'Área', 'Gestor'], linhas: semPdi.map((r) => linhaPessoa(r.pessoa)) } })
-  gestores.filter((g) => g.faixas.alerta).forEach((g) => alertas.push({ tag: 'Liderança', nivel: 'l', texto: `${g.nome}: ${g.faixas.t} no time`, detalhe: g.detalhe }))
-  gestores.filter((g) => g.conc.p != null && g.conc.p < 50).forEach((g) => alertas.push({ tag: 'Feedback', nivel: 'a', texto: `${g.nome}: só ${g.conc.p}% do time concorda totalmente com o feedback`, detalhe: g.detalhe }))
+  gestores.filter((g) => g.faixas.alerta).forEach((g) => alertas.push({ tela: 'desenv', tag: 'Liderança', nivel: 'l', texto: `${g.nome}: ${g.faixas.t} no time`, detalhe: g.detalhe }))
+  gestores.filter((g) => g.conc.p != null && g.conc.p < 50).forEach((g) => alertas.push({ tela: 'rodadas', tag: 'Feedback', nivel: 'a', texto: `${g.nome}: só ${g.conc.p}% do time concorda totalmente com o feedback`, detalhe: g.detalhe }))
   const semEncontro = pessoas.filter((p) => p.gestor_id && !enc.some((e) => e.liderado === p.id && DIAS(e.data) <= 60))
-  if (semEncontro.length) alertas.push({ tag: 'One a One', nivel: 'a', texto: `${semEncontro.length} liderados sem encontro há mais de 60 dias`,
+  if (semEncontro.length) alertas.push({ tela: 'desenv', tag: 'One a One', nivel: 'a', texto: `${semEncontro.length} liderados sem encontro há mais de 60 dias`,
     detalhe: { titulo: 'Sem One a One há mais de 60 dias', colunas: ['Colaborador', 'Área', 'Gestor'], linhas: semEncontro.map((p) => linhaPessoa(p.id)) } })
   const vencidos = d.combinados.filter((x) => x.prazo < hoje && ids.has(x.responsavel))
-  if (vencidos.length) alertas.push({ tag: 'Combinados', nivel: 'a', texto: `${vencidos.length} combinados do One a One vencidos`,
+  if (vencidos.length) alertas.push({ tela: 'desenv', tag: 'Combinados', nivel: 'a', texto: `${vencidos.length} combinados do One a One vencidos`,
     detalhe: { titulo: 'Combinados vencidos', colunas: ['Responsável', 'Área', 'Gestor', 'Prazo'], linhas: vencidos.map((x) => [...linhaPessoa(x.responsavel), data(x.prazo)]) } })
   const semAceite = contr.filter((a) => a.status === 'concluida' && !a.aceite)
-  if (semAceite.length) alertas.push({ tag: 'Contratação', nivel: 'a', texto: `${semAceite.length} contratações aguardando aceite`,
+  if (semAceite.length) alertas.push({ tela: 'rodadas', tag: 'Contratação', nivel: 'a', texto: `${semAceite.length} contratações aguardando aceite`,
     detalhe: { titulo: 'Contratações aguardando aceite', colunas: ['Colaborador', 'Área', 'Gestor'], linhas: semAceite.map((a) => linhaPessoa(a.avaliado)) } })
   if (rAva?.status === 'aberta') {
-    const ars = [...new Set(pessoas.map((p) => p.area ?? '—'))]
-    ars.forEach((ar) => {
-      const l = ava.filter((a) => (P(dono(a))?.area ?? '—') === ar)
-      if (l.length && !l.some((a) => feito(a.status))) alertas.push({ tag: 'Prazo', nivel: 'l', texto: `${ar} com 0% no Ciclo Avaliativo`, detalhe: detAv(`Ciclo Avaliativo · ${ar}`, l, GRUPO_AV) })
+    const drs = [...new Set(pessoas.map((p) => dirDe(p.id).titulo))]
+    drs.forEach((dt) => {
+      const l = ava.filter((a) => dirDe(dono(a)).titulo === dt)
+      if (l.length && !l.some((a) => feito(a.status))) alertas.push({ tela: 'rodadas', tag: 'Prazo', nivel: 'l', texto: `${dt} com 0% no Ciclo Avaliativo`, detalhe: detAv(`Ciclo Avaliativo · ${dt}`, l, GRUPO_AV) })
     })
   }
 
-  return { nome, jornada, continuos, kpis, funil, gargalo, evolucao, porArea, gestores, pdiFaixa, pdiTotais, nine, alertas }
+  return { nome, jornada, continuos, kpis, funil, gargalo, evolucao, porDir, gestores, nine, alertas }
+}
+
+
+// Carga e filtros compartilhados pelas duas telas
+export function usePainel() {
+  const [ano, setAno] = useState(new Date().getFullYear())
+  const [d, setD] = useState<Dados | null>(null)
+  const [lideres, setLideres] = useState<Record<string, string>>({})
+  const [erro, setErro] = useState('')
+  const [dir, setDir] = useState('')
+  const [gestor, setGestor] = useState('')
+  const [det, setDet] = useState<Detalhe | null>(null)
+
+  useEffect(() => {
+    setD(null); setErro('')
+    Promise.all([
+      rpc<Dados>('painel_estrategico', { p_ano: ano }),
+      rpc<Dados['diario']>('diario_indicadores', { p_ano: ano }).catch(() => []),
+      carregarLideres().catch(() => ({})),
+    ]).then(([x, di, li]) => { setLideres(li); setD({ ...x, diario: di ?? [] }) }).catch((e) => setErro((e as Error).message))
+  }, [ano])
+
+  const dirDe = useMemo(() => montarDiretoriaDe(d?.pessoas ?? [], lideres), [d, lideres])
+  const diretorias = useMemo(() => listaDiretorias(d?.pessoas ?? [], lideres), [d, lideres])
+  const c = useMemo(() => (d ? calcular(d, dirDe, dir, gestor) : null), [d, dirDe, dir, gestor])
+  const gestores = useMemo(() => {
+    if (!d || !c) return []
+    const ids = [...new Set(d.pessoas.filter((p) => !dir || dirDe(p.id).id === dir).map((p) => p.gestor_id).filter(Boolean))] as string[]
+    return ids.map((g) => ({ id: g, nome: c.nome(g) })).sort((a, b) => a.nome.localeCompare(b.nome))
+  }, [d, c, dir, dirDe])
+  useEffect(() => { if (gestor && gestores.length && !gestores.some((g) => g.id === gestor)) setGestor('') }, [gestores, gestor])
+
+  return { ano, setAno, d, c, erro, dir, setDir, gestor, setGestor, det, setDet, dirDe, diretorias, gestores }
+}
+export type Painel = ReturnType<typeof usePainel>
+
+export function CabecalhoPainel({ pn, titulo, sub, raiz }: { pn: Painel; titulo: string; sub: string; raiz: RefObject<HTMLDivElement | null> }) {
+  const { d, ano, setAno, dir, setDir, gestor, setGestor, diretorias, gestores } = pn
+  return (
+    <div className="cabecalho">
+      <div><div className="migalha">Painel estratégico</div><h1>{titulo}</h1><span className="muted">{sub}</span></div>
+      <div className="linha">
+        <select value={ano} onChange={(e) => setAno(Number(e.target.value))} aria-label="Ano">
+          {(d?.anos.length ? d.anos : [ano]).map((a) => <option key={a} value={a}>Ano: {a}</option>)}
+        </select>
+        {d && <select value={dir} onChange={(e) => setDir(e.target.value)} aria-label="Diretoria"><option value="">Diretoria: todas</option>{diretorias.map((x) => <option key={x.id} value={x.id}>{x.titulo}</option>)}</select>}
+        {d && <select value={gestor} onChange={(e) => setGestor(e.target.value)} aria-label="Gestor"><option value="">Gestor: todos</option>{gestores.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select>}
+        <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : raiz.current?.requestFullscreen())}>Modo TV</button>
+      </div>
+    </div>
+  )
 }

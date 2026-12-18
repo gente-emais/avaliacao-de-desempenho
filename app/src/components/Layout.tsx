@@ -66,7 +66,8 @@ export default function Layout() {
           {visao === 'rh' && (
             <nav className="nav" aria-label="Visão Gente e Gestão">
               <span className="nav-titulo">Gente e Gestão</span>
-              <NavLink to="/rh" end>Painel estratégico</NavLink>
+              <NavLink to="/rh" end>Painel · Rodadas</NavLink>
+              <NavLink to="/rh/desenvolvimento">Painel · Desenvolvimento</NavLink>
               <NavLink to="/rh/rodadas">Rodadas e resultados</NavLink>
               <NavLink to="/rh/acompanhamento">Status das avaliações</NavLink>
               <NavLink to="/rh/pdi">PDI dos colaboradores</NavLink>
