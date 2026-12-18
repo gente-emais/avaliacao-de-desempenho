@@ -21,7 +21,8 @@ interface Detalhe extends Obj {
   comentarios: { id: string; texto: string; criado_em: string; autor: { nome: string } | null }[]
 }
 interface Diretoria { id: string; titulo: string; diretor: string }
-const SEM_DIR: Diretoria = { id: 'sem', titulo: 'Presidência e sem diretoria', diretor: 'Fora da estrutura de um diretor no organograma' }
+// Quem não está abaixo de nenhum líder de diretoria (o presidente) não entra nos cartões
+const SEM_DIR: Diretoria = { id: 'sem', titulo: 'Presidência', diretor: '' }
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const titulo = (s: string | null) => (s ?? '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (m) => m.toLowerCase())
 
@@ -40,7 +41,7 @@ export default function PdiColaboradores() {
   const [params, setParams] = useSearchParams()
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
   const [objs, setObjs] = useState<Obj[]>([])
-  const [dirPerfil, setDirPerfil] = useState<number | null>(null)
+  const [lideres, setLideres] = useState<Record<string, string>>({})
   const [jornada, setJornada] = useState<Record<string, Jornada>>({})
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
@@ -59,18 +60,18 @@ export default function PdiColaboradores() {
       const [ps, os, { data: pf }] = await Promise.all([
         buscarTudo<Pessoa>((de, ate) => supabase.from('pessoas').select(PESSOA_COLS).order('nome').range(de, ate)),
         buscarTudo<Obj>((de, ate) => supabase.from('pdi_objetivos').select('id, pessoa_id, ano, tipo, nome, descricao, inicio, fim, carga_horaria, status, tarefas:pdi_tarefas(id, ordem, nome, descricao, inicio, fim, status, concluida)').order('inicio').range(de, ate)),
-        supabase.from('perfis').select('id, codigo'),
+        supabase.from('diretorias').select('lider_id, nome'),
       ])
       setPessoas(ps)
       setObjs(os)
-      setDirPerfil(((pf as { id: number; codigo: string }[]) ?? []).find((x) => x.codigo === 'estrategico_diretoria')?.id ?? null)
+      setLideres(Object.fromEntries(((pf as { lider_id: string; nome: string }[]) ?? []).map((x) => [x.lider_id, x.nome])))
       setJornada(await carregarJornada(ps.filter((x) => x.ativo).map((x) => x.id)))
       setCarregando(false)
     })()
   }, [])
 
   const mapa = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.id, p])), [pessoas])
-  // Diretoria = primeiro diretor (perfil Estratégico Diretoria) subindo pelo organograma
+  // Diretoria = primeiro líder de diretoria (cadastro de diretorias) subindo pelo organograma
   const diretoriaDe = useMemo(() => {
     const cache: Record<string, Diretoria> = {}
     return (id: string): Diretoria => {
@@ -79,13 +80,13 @@ export default function PdiColaboradores() {
       let p: Pessoa | undefined = mapa[id]
       let r = SEM_DIR
       while (p && !vistos.has(p.id)) {
-        if (dirPerfil && p.perfil_id === dirPerfil) { r = { id: p.id, titulo: titulo(p.area) || titulo(p.cargo), diretor: titulo(p.nome) }; break }
+        if (lideres[p.id]) { r = { id: p.id, titulo: lideres[p.id], diretor: titulo(p.nome) }; break }
         vistos.add(p.id)
         p = p.gestor_id ? mapa[p.gestor_id] : undefined
       }
       return (cache[id] = r)
     }
-  }, [mapa, dirPerfil])
+  }, [mapa, lideres])
 
   const anos = useMemo(() => [...new Set([new Date().getFullYear(), ...objs.map((o) => o.ano)])].sort((a, b) => b - a), [objs])
   const doAno = useMemo(() => objs.filter((o) => o.ano === ano), [objs, ano])
@@ -119,7 +120,7 @@ export default function PdiColaboradores() {
     linhas.forEach((l) => { (g[l.dir.id] ||= { d: l.dir, pessoas: [], objs: [], acoes: [] }).pessoas.push(l) })
     doAno.forEach((o) => { const d = diretoriaDe(o.pessoa_id); (g[d.id] ||= { d, pessoas: [], objs: [], acoes: [] }).objs.push(o) })
     acoes.forEach((a) => { const d = diretoriaDe(a.p.id); g[d.id]?.acoes.push(a) })
-    return Object.values(g).sort((a, b) => (a.d.id === 'sem' ? 1 : b.d.id === 'sem' ? -1 : b.pessoas.length - a.pessoas.length))
+    return Object.values(g).filter((x) => x.d.id !== 'sem').sort((a, b) => b.pessoas.length - a.pessoas.length)
   }, [linhas, doAno, acoes, diretoriaDe])
 
   const filtroBase = (p: Pessoa) => (!dirF || diretoriaDe(p.id).id === dirF) && (!gestor || p.gestor_id === gestor)
@@ -197,7 +198,7 @@ export default function PdiColaboradores() {
 
         {aba === 'diretoria' && (
           <section className="card">
-            <div className="linha entre"><div><h2>Visão por diretoria</h2><span className="muted">Cada pessoa entra na diretoria do diretor acima dela no organograma. Clique em uma diretoria para filtrar colaboradores e ações.</span></div><LegendaSituacoes /></div>
+            <div className="linha entre"><div><h2>Visão por diretoria</h2><span className="muted">Cada pessoa entra na diretoria do líder acima dela no organograma (o líder entra na própria). Clique em uma diretoria para filtrar colaboradores e ações.</span></div><LegendaSituacoes /></div>
             <div className="diretorias-pdi">
               {diretorias.map((g) => {
                 const at = g.pessoas.filter((l) => l.p.ativo)
