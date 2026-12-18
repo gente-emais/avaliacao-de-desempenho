@@ -4,6 +4,7 @@ import { supabase, PESSOA_COLS, type Pessoa } from '../../lib/supabase'
 import { baixarCsv, data } from '../../lib/format'
 import Paginacao, { usePagina } from '../../components/Paginacao'
 import { carregarJornada, type Jornada } from '../../components/JornadaAvd'
+import ImportarPdi from '../../components/ImportarPdi'
 import {
   BarraSituacoes, LegendaSituacoes, PillSituacao, Progresso, SITUACAO, ORDEM_SITUACAO, TabelaTarefas,
   contarSituacoes, situacao, type SituacaoPdi, type StatusPdi, type TarefaPdi,
@@ -47,6 +48,8 @@ export default function PdiColaboradores() {
   const [busca, setBusca] = useState('')
   const [gestor, setGestor] = useState('')
   const [ver, setVer] = useState<Pessoa | null>(null)
+  const [importar, setImportar] = useState(false)
+  const [versao, setVersao] = useState(0)
   const ano = Number(params.get('ano') ?? new Date().getFullYear())
   const aba = params.get('aba') ?? 'diretoria'
   const situacaoF = params.get('situacao') ?? ''
@@ -68,7 +71,7 @@ export default function PdiColaboradores() {
       setJornada(await carregarJornada(ps.filter((x) => x.ativo).map((x) => x.id)))
       setCarregando(false)
     })()
-  }, [])
+  }, [versao])
 
   const mapa = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.id, p])), [pessoas])
   // Diretoria = primeiro líder de diretoria (cadastro de diretorias) subindo pelo organograma
@@ -170,9 +173,12 @@ export default function PdiColaboradores() {
           <span className="muted">Acompanhamento do PDI por diretoria, por pessoa e por ação. Quem cria e atualiza é o colaborador com o gestor.</span></div>
         <div className="linha">
           <select value={ano} onChange={(e) => mudar('ano', e.target.value)} aria-label="Ano">{anos.map((a) => <option key={a} value={a}>PDI {a}</option>)}</select>
+          <button onClick={() => setImportar(!importar)}>Importar PDI (Mindsight)</button>
           <button onClick={exportar}>Exportar planilha</button>
         </div>
       </div>
+
+      {importar && <ImportarPdi onFechar={() => setImportar(false)} onImportou={() => setVersao((v) => v + 1)} />}
 
       {carregando ? <div className="card"><p className="muted">Carregando…</p></div> : <>
         <div className="linha entre">
