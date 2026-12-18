@@ -171,7 +171,7 @@ export default function Pessoas() {
               <td className="marcadores">
                 {p.gestor_id && <span className="marcador m-lid">Liderado</span>}
                 {lideradosDe[p.id] > 0 && <span className="marcador m-ges">Gestor · {lideradosDe[p.id]}</span>}
-                {p.papel !== 'participante' && <span className="marcador m-rh">{p.papel === 'admin_rh' ? 'RH' : 'BP do RH'}</span>}
+                {p.papel === 'admin_rh' && <span className="marcador m-rh">RH administrador</span>}
                 {p.ativo && semLogin(p) && <span className="marcador m-alerta">Sem login</span>}
                 {emailRepetido(p) && <span className="marcador m-erro" title="Outra pessoa ativa usa o mesmo e-mail. O código de acesso não é enviado até corrigir.">E-mail repetido</span>}
                 {!p.ativo && <span className="pill neutro">Inativo</span>}

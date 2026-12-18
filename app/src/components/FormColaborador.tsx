@@ -15,6 +15,8 @@ export default function FormColaborador({ pessoa, pessoas, perfis, onFechar, onS
   const novo = !pessoa
   const p = pessoa
   const gestores = pessoas.filter((x) => x.ativo && x.id !== p?.id)
+  // Acesso de gestor é automático: vem de ter liderados ativos no organograma (campo Gestor de outras pessoas)
+  const liderados = p ? pessoas.filter((x) => x.ativo && x.gestor_id === p.id).length : 0
 
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -31,7 +33,7 @@ export default function FormColaborador({ pessoa, pessoas, perfis, onFechar, onS
     const dados = {
       nome: v('nome')?.trim() ?? null, email, email_ficticio: ficticio, cargo: v('cargo'), area: v('area'),
       perfil_id: v('perfil') ? Number(v('perfil')) : null,
-      gestor_id: v('gestor'), gestor_secundario_id: v('gestor2'), bp_id: v('bp'),
+      gestor_id: v('gestor'), gestor_secundario_id: v('gestor2'),
       papel: v('papel') ?? 'participante', acesso_assistido: f.get('assistido') === 'on', ativo: f.get('ativo') === 'on',
       data_admissao: v('admissao'),
     }
@@ -91,16 +93,13 @@ export default function FormColaborador({ pessoa, pessoas, perfis, onFechar, onS
             {gestores.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
           </select>
         </label>
-        <label className="campo">BP do RH
-          <select name="bp" defaultValue={p?.bp_id ?? ''}>
-            <option value="">Nenhum</option>
-            {pessoas.filter((x) => x.papel !== 'participante').map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        <label className="campo">Acesso no sistema
+          <select name="papel" defaultValue={p?.papel === 'admin_rh' ? 'admin_rh' : 'participante'}>
+            <option value="participante">Participante</option><option value="admin_rh">RH administrador</option>
           </select>
-        </label>
-        <label className="campo">Papel no sistema
-          <select name="papel" defaultValue={p?.papel ?? 'participante'}>
-            <option value="participante">Participante</option><option value="bp_rh">BP do RH</option><option value="admin_rh">RH administrador</option>
-          </select>
+          <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>
+            {liderados > 0 ? `Gestor automático: ${liderados} ${liderados === 1 ? 'liderado ativo' : 'liderados ativos'}.` : 'Vira gestor sozinho quando alguém tiver esta pessoa como gestor.'}
+          </span>
         </label>
       </div>
       <div className="linha" style={{ fontSize: 14 }}>

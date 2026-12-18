@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { iniciais } from '../lib/format'
 import { INICIO_VISAO, NOME_VISAO, guardarVisao, opcoesVisao, visaoAtual, visaoDoCaminho, type Visao } from '../lib/visao'
 
-const PAPEL: Record<string, string> = { admin_rh: 'RH administrador', bp_rh: 'BP do RH', participante: '' }
+const PAPEL: Record<string, string> = { admin_rh: 'RH administrador', participante: '' }
 
 export default function Layout() {
   const { eu, ehRh, ehAdmin, temEquipe, sair } = useAuth()

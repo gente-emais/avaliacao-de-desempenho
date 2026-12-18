@@ -18,7 +18,7 @@ const COLUNAS: [string, string][] = [
   ['cpf', 'CPF'], ['nome', 'Nome'], ['email', 'E-mail'], ['cargo', 'Cargo'], ['data_admissao', 'Data de admissão'], ['area', 'Área'],
   ['perfil', 'Perfil de avaliação'], ['cpf_gestor', 'CPF do gestor'], ['gestor_nome', 'Nome do gestor'],
   ['cpf_gestor_secundario', 'CPF do gestor secundário'], ['gestor2_nome', 'Nome do gestor secundário'],
-  ['cpf_bp', 'CPF do BP'], ['acesso_assistido', 'Acesso assistido (S/N)'],
+  ['acesso_assistido', 'Acesso assistido (S/N)'],
 ]
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '')
 const SINONIMOS: Record<string, string> = Object.fromEntries([
@@ -26,7 +26,7 @@ const SINONIMOS: Record<string, string> = Object.fromEntries([
   ['email', 'email'], ['perfil', 'perfil'], ['cpfgestor', 'cpf_gestor'], ['gestor', 'cpf_gestor'],
   ['gestorsecundario', 'cpf_gestor_secundario'], ['cpfgestornivel', 'cpf_gestor_secundario'], ['cpfdogestornivel', 'cpf_gestor_secundario'],
   ['nomedogestor', 'gestor_nome'], ['nomegestor', 'gestor_nome'], ['gestordireto', 'gestor_nome'], ['nomedogestordireto', 'gestor_nome'],
-  ['nomedogestorsecundario', 'gestor2_nome'], ['nomegestorsecundario', 'gestor2_nome'], ['gestornivel', 'gestor2_nome'], ['nomedogestornivel', 'gestor2_nome'], ['bp', 'cpf_bp'], ['acessoassistido', 'acesso_assistido'], ['assistido', 'acesso_assistido'], ['papel', 'papel'], ['dataadmissao', 'data_admissao'], ['admissao', 'data_admissao'], ['dtadmissao', 'data_admissao'],
+  ['nomedogestorsecundario', 'gestor2_nome'], ['nomegestorsecundario', 'gestor2_nome'], ['gestornivel', 'gestor2_nome'], ['nomedogestornivel', 'gestor2_nome'], ['acessoassistido', 'acesso_assistido'], ['assistido', 'acesso_assistido'], ['papel', 'papel'], ['dataadmissao', 'data_admissao'], ['admissao', 'data_admissao'], ['dtadmissao', 'data_admissao'],
 ])
 // Data de admissão: célula de data do Excel vira AAAA-MM-DD; texto DD/MM/AAAA segue como está (o banco entende)
 function dataIso(cru: unknown, texto: string) {
