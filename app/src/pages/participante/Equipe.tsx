@@ -12,6 +12,8 @@ interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: s
 interface Res { pessoa_id: string; nota_final: number | null; faixa_nome: string | null; rodada: { nome: string } }
 
 const TIPO_CURTO: Record<TipoRodada, string> = { contratacao: 'Contratação', avaliativo: 'Avaliação', feedback: 'Feedback' }
+const ORDEM_TIPO: Record<TipoRodada, number> = { contratacao: 1, avaliativo: 2, feedback: 3 }
+const ORDEM_LINHA: Record<TipoRodada, number> = { contratacao: 1, avaliativo: 3, feedback: 4 }
 
 export default function Equipe() {
   const { eu } = useAuth()
@@ -61,43 +63,53 @@ export default function Equipe() {
           const minhas = avs.filter((a) => a.avaliado_id === p.id && a.grupo === 'gestor' && a.avaliador_id === eu?.id)
           const auto = avs.filter((a) => a.avaliado_id === p.id && a.grupo === 'auto')
           const ultimo = res.find((r) => r.pessoa_id === p.id)
-          const pendente = minhas.find((a) => ['pendente', 'em_andamento'].includes(a.status))
+          const pendente = [...minhas].sort((a, b) => ORDEM_TIPO[a.rodada.tipo] - ORDEM_TIPO[b.rodada.tipo]).find((a) => ['pendente', 'em_andamento'].includes(a.status))
+          const foraDela = fora.filter((f) => f.pessoa_id === p.id)
+          // Sempre na mesma ordem: Contratação, Autoavaliação, Avaliação, Feedback, Resposta ao feedback, PDI, Último resultado
+          const linhas: { o: number; k: string; v: string; c: string; t?: string }[] = [
+            ...minhas.map((a) => ({
+              o: ORDEM_LINHA[a.rodada.tipo], k: TIPO_CURTO[a.rodada.tipo],
+              v: a.rodada.tipo === 'contratacao' && a.status === 'concluida' ? (umAceite(a.aceite) ? 'Ciente' : 'Sem aceite') : STATUS[a.status].rotulo,
+              c: a.rodada.tipo === 'contratacao' && a.status === 'concluida' && !umAceite(a.aceite) ? 'pend' : STATUS[a.status].classe,
+            })),
+            ...auto.map((a) => ({ o: a.rodada.tipo === 'feedback' ? 5 : 2, k: a.rodada.tipo === 'feedback' ? 'Resposta ao feedback' : 'Autoavaliação', v: STATUS[a.status].rotulo, c: STATUS[a.status].classe })),
+            ...foraDela.map((f) => ({ o: ORDEM_LINHA[f.rodada.tipo], k: TIPO_CURTO[f.rodada.tipo], v: 'Não elegível', c: 'neutro', t: f.motivo_inelegivel ?? undefined })),
+          ]
+          const j = jornada[p.id]
+          if (j?.ultimo_feedback_ano != null) linhas.push({ o: 6, k: `PDI ${j.pdi_ano}`, v: j.objetivos_pdi ? `Montado (${j.objetivos_pdi})` : 'Recomendado', c: j.objetivos_pdi ? 'ok' : 'pend', t: j.objetivos_pdi ? undefined : `Opcional, a partir do feedback de ${j.ultimo_feedback_ano}` })
+          if (ultimo) linhas.push({ o: 7, k: 'Último resultado', v: ultimo.faixa_nome ?? '—', c: 'neutro' })
+          if (!linhas.length) linhas.push({ o: 8, k: 'Rodadas', v: 'Nenhuma aberta', c: 'neutro' })
+          linhas.sort((a, b) => a.o - b.o)
+          const rodadas = [...new Map(avs.filter((a) => a.avaliado_id === p.id).map((a) => [a.rodada.id, a.rodada])).values()]
+            .sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo])
           return (
-            <article className="card" key={p.id}>
-              <div className="linha">
+            <article className="card equipe-card" key={p.id}>
+              <div className="equipe-topo">
                 <div className="avatar">{iniciais(p.nome)}</div>
-                <div><strong>{p.nome}</strong><div className="muted">{p.cargo ?? '—'}</div></div>
+                <div className="equipe-quem">
+                  <strong className="equipe-nome" title={p.nome}>{p.nome}</strong>
+                  <span className="muted equipe-cargo" title={p.cargo ?? undefined}>{p.cargo ?? '—'}</span>
+                </div>
               </div>
-              <div className="linha">
+              <div className="linha equipe-pills">
                 {p.perfil_id && <span className="pill roxo">{perfis[p.perfil_id]}</span>}
                 {p.acesso_assistido && <span className="pill pend">Você preenche por ele</span>}
               </div>
-              <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 12px', fontSize: 13 }}>
-                {minhas.map((a) => (
-                  <Linha key={a.id} k={TIPO_CURTO[a.rodada.tipo]}
-                    v={a.rodada.tipo === 'contratacao' && a.status === 'concluida' ? (umAceite(a.aceite) ? 'Ciente' : 'Sem aceite') : STATUS[a.status].rotulo}
-                    c={a.rodada.tipo === 'contratacao' && a.status === 'concluida' && !umAceite(a.aceite) ? 'pend' : STATUS[a.status].classe} />
-                ))}
-                {auto.map((a) => <Linha key={a.id} k={a.rodada.tipo === 'feedback' ? 'Resposta ao feedback' : 'Autoavaliação'} v={STATUS[a.status].rotulo} c={STATUS[a.status].classe} />)}
-                {fora.filter((f) => f.pessoa_id === p.id).map((f) => (
-                  <Linha key={f.rodada.nome} k={TIPO_CURTO[f.rodada.tipo]} v="Não elegível nesta rodada" c="neutro" t={f.motivo_inelegivel ?? undefined} />
-                ))}
-                {jornada[p.id]?.ultimo_feedback_ano != null && (
-                  <Linha k={`PDI ${jornada[p.id].pdi_ano}`} v={jornada[p.id].objetivos_pdi ? `Montado (${jornada[p.id].objetivos_pdi})` : 'Recomendado'} c={jornada[p.id].objetivos_pdi ? 'ok' : 'pend'}
-                    t={jornada[p.id].objetivos_pdi ? undefined : `Opcional: a partir do feedback de ${jornada[p.id].ultimo_feedback_ano}`} />
-                )}
-                {ultimo && <Linha k="Último resultado" v={ultimo.faixa_nome ?? '—'} c="neutro" />}
-                {!minhas.length && !auto.length && !ultimo && !fora.some((f) => f.pessoa_id === p.id) && <Linha k="Rodadas" v="Nenhuma aberta" c="neutro" />}
+              <dl className="equipe-status">
+                {linhas.map((l, i) => <Linha key={i} k={l.k} v={l.v} c={l.c} t={l.t} />)}
               </dl>
-              <Link className="botao acao-equipe" to={`/gestor/diario?pessoa=${p.id}`}>Diário de bordo</Link>
-              <Link className="botao acao-equipe" to={`/pdi?pessoa=${p.id}`}>PDI</Link>
-              <button className="acao-equipe" onClick={() => setHist({ id: p.id, nome: p.nome })}>Histórico de avaliações</button>
-              {[...new Map(avs.filter((a) => a.avaliado_id === p.id).map((a) => [a.rodada.id, a.rodada])).values()].map((ro) => (
-                <button key={ro.id} className="acao-equipe" onClick={() => setVer({ rodada: ro.id, pessoa: p.id, nome: p.nome })}>Quem avalia · {ro.nome}</button>
-              ))}
-              {pendente
-                ? <Link className="botao primario acao-equipe" to={`/avaliacao/${pendente.id}`}>{pendente.status === 'pendente' ? 'Começar' : 'Continuar'}</Link>
-                : <Link className="botao acao-equipe" to="/one-a-one">Abrir One a One</Link>}
+              <div className="equipe-acoes">
+                <Link className="botao" to={`/gestor/diario?pessoa=${p.id}`}>Diário de bordo</Link>
+                <Link className="botao" to={`/pdi?pessoa=${p.id}`}>PDI</Link>
+                <button type="button" onClick={() => setHist({ id: p.id, nome: p.nome })}>Histórico</button>
+                <Link className="botao" to="/one-a-one">One a One</Link>
+                {rodadas.map((ro) => (
+                  <button type="button" key={ro.id} title={`Quem avalia: ${ro.nome}`} onClick={() => setVer({ rodada: ro.id, pessoa: p.id, nome: p.nome })}>Quem avalia: {TIPO_CURTO[ro.tipo]}</button>
+                ))}
+                {pendente
+                  ? <Link className="botao primario largo" to={`/avaliacao/${pendente.id}`}>{pendente.status === 'pendente' ? 'Começar' : 'Continuar'}: {TIPO_CURTO[pendente.rodada.tipo]}</Link>
+                  : <span className="largo muted equipe-sem-pendencia">Sem formulário pendente seu</span>}
+              </div>
             </article>
           )
         })}
@@ -118,5 +130,5 @@ export default function Equipe() {
 }
 
 function Linha({ k, v, c, t }: { k: string; v: string; c: string; t?: string }) {
-  return (<><dt className="muted">{k}</dt><dd style={{ margin: 0, textAlign: 'right' }}><span className={`pill ${c}`} title={t}>{v}</span>{t && <div className="muted" style={{ fontSize: 11 }}>{t}</div>}</dd></>)
+  return (<><dt className="muted">{k}</dt><dd><span className={`pill ${c}`} title={t}>{v}</span>{t && <div className="muted equipe-dica">{t}</div>}</dd></>)
 }
