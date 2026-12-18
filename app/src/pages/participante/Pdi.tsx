@@ -8,7 +8,7 @@ import { useAuth } from '../../lib/auth'
 import { data } from '../../lib/format'
 import { LIMITE_TEXTO, mensagemErro } from '../../lib/validacao'
 import { visaoGuardada } from '../../lib/visao'
-import { PillSituacao, Progresso, TabelaTarefas, situacao, type StatusPdi, type TarefaPdi } from '../../components/PdiComum'
+import { PillSituacao, Progresso, TabelaTarefas, acoesDoObjetivo, situacao, type StatusPdi, type TarefaPdi } from '../../components/PdiComum'
 
 interface Objetivo {
   id: string; pessoa_id: string; ano: number; tipo: 'carreira' | 'desenvolvimento'; nome: string; descricao: string | null
@@ -102,7 +102,7 @@ export default function Pdi() {
 
   const horas = objs.reduce((s, o) => s + Number(o.carga_horaria ?? 0), 0)
   const horasFeitas = objs.filter((o) => o.status === 'concluido').reduce((s, o) => s + Number(o.carga_horaria ?? 0), 0)
-  const tarefas = objs.flatMap((o) => o.tarefas)
+  const tarefas = objs.flatMap(acoesDoObjetivo)
   const atrasados = objs.filter((o) => situacao(o.status, o.fim) === 'em_atraso').length
   const nomeAlvo = alvo && alvo !== eu?.id ? pessoas.find((p) => p.id === alvo)?.nome ?? '' : ''
 
@@ -264,7 +264,10 @@ function CartaoObjetivo({ o, comps, euId, onMudou }: { o: Objetivo; comps: { id:
           <div>{o.descricao ? <p className="texto-longo" style={{ margin: 0 }}>{o.descricao}</p> : <span className="muted">Sem descrição.</span>}
             {o.competencia && <div className="muted" style={{ marginTop: 6 }}>Competência: {o.competencia.nome}</div>}</div>
           <div className="objetivo-datas"><span className="muted">Data de início</span><strong>{data(o.inicio)}</strong><span className="muted">Data final</span><strong>{data(o.fim)}</strong>{o.carga_horaria ? <span className="muted">{o.carga_horaria}h</span> : null}</div>
-          <div className="objetivo-datas"><span className="kpi" style={{ fontSize: 22 }}>{feitas} / {o.tarefas.length}</span><span>tarefas concluídas</span>{o.criador && <span className="muted">Criado por: {o.criador.nome}</span>}</div>
+          <div className="objetivo-datas">{o.tarefas.length
+            ? <><span className="kpi" style={{ fontSize: 22 }}>{feitas} / {o.tarefas.length}</span><span>tarefas concluídas</span></>
+            : <><span className="kpi" style={{ fontSize: 22 }}>{o.status === 'concluido' ? '1 / 1' : '0 / 1'}</span><span title="Sem tarefas cadastradas, o próprio objetivo conta como a tarefa">sem tarefas: conta o objetivo</span></>}
+            {o.criador && <span className="muted">Criado por: {o.criador.nome}</span>}</div>
           <div className="objetivo-datas" style={{ alignItems: 'flex-start' }}>
             <PillSituacao s={s} />
             <select value={o.status} onChange={(e) => status(e.target.value as StatusPdi)} aria-label="Status do objetivo">
@@ -274,7 +277,7 @@ function CartaoObjetivo({ o, comps, euId, onMudou }: { o: Objetivo; comps: { id:
         </div>
       )}
       <button type="button" className="pequeno abrir-tarefas" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        {aberto ? '▴ Esconder tarefas e comentários' : `▾ Tarefas (${feitas}/${o.tarefas.length}) e comentários (${o.comentarios.length})`}
+        {aberto ? '▴ Esconder tarefas e comentários' : `▾ Tarefas (${o.tarefas.length ? `${feitas}/${o.tarefas.length}` : 'nenhuma'}) e comentários (${o.comentarios.length})`}
       </button>
       {aberto && <>
         <TabelaTarefas tarefas={o.tarefas} onStatus={statusTarefa} acoes={(t) => excluir === t.id

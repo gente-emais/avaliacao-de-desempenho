@@ -102,3 +102,10 @@ export function TabelaTarefas({ tarefas, onStatus, acoes }: {
     </table></div>
   )
 }
+
+// Objetivo sem tarefas cadastradas conta como uma tarefa só, com o status do próprio objetivo,
+// para os totais de tarefas e ações não ficarem distorcidos (ex.: curso concluído sem tarefas).
+export function acoesDoObjetivo<O extends { id: string; nome: string; descricao: string | null; inicio: string; fim: string; status: StatusPdi; tarefas: TarefaPdi[] }>(o: O): (TarefaPdi & { doObjetivo?: boolean })[] {
+  if (o.tarefas.length) return o.tarefas
+  return [{ id: `objetivo-${o.id}`, ordem: 0, nome: o.nome, descricao: null, inicio: o.inicio, fim: o.fim, status: o.status, concluida: o.status === 'concluido', doObjetivo: true }]
+}

@@ -6,7 +6,7 @@ import Paginacao, { usePagina } from '../../components/Paginacao'
 import { carregarJornada, type Jornada } from '../../components/JornadaAvd'
 import {
   BarraSituacoes, LegendaSituacoes, PillSituacao, Progresso, SITUACAO, ORDEM_SITUACAO, TabelaTarefas,
-  contarSituacoes, situacao, type SituacaoPdi, type StatusPdi, type TarefaPdi,
+  acoesDoObjetivo, contarSituacoes, situacao, type SituacaoPdi, type StatusPdi, type TarefaPdi,
 } from '../../components/PdiComum'
 
 // PDI dos colaboradores (Visão Gente e Gestão): adesão por diretoria, andamento de cada pessoa
@@ -96,7 +96,7 @@ export default function PdiColaboradores() {
 
   const linhas = useMemo(() => universo.map((p) => {
     const os = doAno.filter((o) => o.pessoa_id === p.id)
-    const ts = os.flatMap((o) => o.tarefas)
+    const ts = os.flatMap(acoesDoObjetivo)
     const concl = os.filter((o) => o.status === 'concluido')
     const j = jornada[p.id]
     return {
@@ -109,7 +109,7 @@ export default function PdiColaboradores() {
     }
   }), [universo, doAno, jornada, ano, diretoriaDe])
 
-  const acoes = useMemo(() => doAno.flatMap((o) => o.tarefas.map((t) => ({ t, o, p: mapa[o.pessoa_id], s: situacao(t.status, t.fim) })))
+  const acoes = useMemo(() => doAno.flatMap((o) => acoesDoObjetivo(o).map((t) => ({ t, o, p: mapa[o.pessoa_id], s: situacao(t.status, t.fim) })))
     .filter((a) => a.p), [doAno, mapa])
 
   const gestores = useMemo(() => [...new Set(universo.map((p) => p.gestor_id).filter(Boolean))].map((g) => ({ id: g as string, nome: mapa[g as string]?.nome ?? '—' })).sort((a, b) => a.nome.localeCompare(b.nome)), [universo, mapa])
@@ -283,7 +283,7 @@ export default function PdiColaboradores() {
                   <tr key={a.t.id}>
                     <td><button type="button" className="link" onClick={() => setVer(a.p)}>{a.p.nome}</button><div className="muted">{diretoriaDe(a.p.id).titulo}</div></td>
                     <td>{a.o.nome}</td>
-                    <td><strong>{a.t.nome}</strong>{a.t.descricao && <div className="muted" style={{ maxWidth: 420 }}>{a.t.descricao.length > 180 ? a.t.descricao.slice(0, 180) + '…' : a.t.descricao}</div>}</td>
+                    <td><strong>{a.t.nome}</strong>{'doObjetivo' in a.t && a.t.doObjetivo && <div className="muted">Objetivo sem tarefas: conta como uma ação</div>}{a.t.descricao && <div className="muted" style={{ maxWidth: 420 }}>{a.t.descricao.length > 180 ? a.t.descricao.slice(0, 180) + '…' : a.t.descricao}</div>}</td>
                     <td>{a.t.inicio ? data(a.t.inicio) : '—'}</td>
                     <td>{a.t.fim ? data(a.t.fim) : '—'}</td>
                     <td><PillSituacao s={a.s} /></td>
@@ -343,7 +343,7 @@ function GavetaPdi({ pessoa, gestor, diretoria, anoInicial, onFechar }: { pessoa
                 <h3 style={{ margin: 0 }}>{o.nome}</h3>
                 <span className="muted">{data(o.inicio)} a {data(o.fim)}{o.carga_horaria ? ` · ${o.carga_horaria}h` : ''}{o.competencia ? ` · Competência: ${o.competencia.nome}` : ''}{o.criador ? ` · Criado por: ${o.criador.nome}` : ''}</span>
                 {o.descricao && <p className="texto-longo" style={{ margin: 0 }}>{o.descricao}</p>}
-                <span className="muted">{feitas} / {o.tarefas.length} tarefas concluídas</span>
+                <span className="muted">{o.tarefas.length ? `${feitas} / ${o.tarefas.length} tarefas concluídas` : `Sem tarefas: o próprio objetivo conta como ${o.status === 'concluido' ? '1 / 1' : '0 / 1'} tarefa concluída`}</span>
                 {o.tarefas.length > 0 && <TabelaTarefas tarefas={o.tarefas} />}
                 {o.comentarios.length > 0 && <div style={{ display: 'grid', gap: 4 }}>
                   {o.comentarios.map((c) => <p key={c.id} className="muted" style={{ margin: 0 }}><strong>{c.autor?.nome}</strong> · {data(c.criado_em)}: {c.texto}</p>)}
