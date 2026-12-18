@@ -544,3 +544,5 @@ tr.linha-sel td { background: var(--ok-bg); }
 .tabela-faixas th:first-child, .tabela-faixas td:first-child { width: 32%; }
 .tabela-faixas th, .tabela-faixas td { padding-left: 6px; padding-right: 6px; }
 .tabela-faixas th { text-transform: none; letter-spacing: 0; }
+.tabela-faixas th:first-child, .tabela-faixas td:first-child { width: 28%; }
+.tabela-faixas th { font-size: 11px; padding-left: 3px; padding-right: 3px; }
