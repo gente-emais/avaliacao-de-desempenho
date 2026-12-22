@@ -9,6 +9,7 @@ import { TIPO_RODADA, data } from '../../../lib/format'
 interface Pergunta {
   id: number; bloco_id: number; ordem: number; texto: string; tipo: 'escala' | 'aberta' | 'sim_nao' | 'escolha'
   escala_id: number | null; opcoes: string[] | null; obrigatoria: boolean; pede_evidencia: boolean; ativa: boolean; origem_id: number | null
+  pergunta_mae_id?: number | null; condicao_valor?: string | null
 }
 interface ItemForm { id: number; ordem: number; grupo: string; entra_na_nota: boolean; bloco: { id: number; nome: string; tipo: string; perguntas: Pergunta[] } }
 interface Form { id: number; codigo: string; nome: string; tipo_rodada: TipoRodada; perfil_id: number | null; versao: number; revisao_id: number | null }
@@ -110,7 +111,7 @@ export default function Formularios() {
   async function carregar() {
     if (!atual) return setItens([])
     const { data: d } = await supabase.from('formulario_blocos')
-      .select('id, ordem, grupo, entra_na_nota, bloco:blocos(id, nome, tipo, perguntas(id, bloco_id, ordem, texto, tipo, escala_id, opcoes, obrigatoria, pede_evidencia, ativa, origem_id))')
+      .select('id, ordem, grupo, entra_na_nota, bloco:blocos(id, nome, tipo, perguntas(id, bloco_id, ordem, texto, tipo, escala_id, opcoes, obrigatoria, pede_evidencia, ativa, origem_id, pergunta_mae_id, condicao_valor))')
       .eq('formulario_id', atual.id).order('ordem')
     const l = ((d as unknown as ItemForm[]) ?? []).map((i) => ({ ...i, bloco: { ...i.bloco, perguntas: i.bloco.perguntas.sort((a, b) => a.ordem - b.ordem) } }))
     setItens(l)
@@ -278,6 +279,7 @@ export default function Formularios() {
                           ? <textarea aria-label="Texto da pergunta" rows={2} defaultValue={p.texto} key={p.id + p.texto}
                               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.texto && atualizar(p, { texto: e.target.value.trim() })} />
                           : <p style={{ margin: 0 }}>{p.texto}</p>}
+                        {p.pergunta_mae_id && <span className="muted" style={{ fontSize: 12.5 }}>↳ Só aparece se a resposta de “{it.bloco.perguntas.find((m) => m.id === p.pergunta_mae_id)?.texto ?? 'pergunta anterior'}” for {p.condicao_valor ?? 'Sim'}</span>}
                         {mud === 'alterada' && o && o.texto !== p.texto && <span className="muted" style={{ fontSize: 12.5 }}>Antes: {o.texto}</span>}
                         <div className="linha" style={{ fontSize: 13 }}>
                           {mud && <span className={`pill ${ROTULO_MUD[mud][1]}`}>{ROTULO_MUD[mud][0]}</span>}
