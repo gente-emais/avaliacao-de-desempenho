@@ -10,6 +10,7 @@ const TIPOS = [
   { id: 'rodadas', nome: 'Rodadas anteriores', texto: 'Resultados ou exportação detalhada da Mindsight de Contratação, Ciclo Avaliativo e Ciclo de Feedback. A rodada entra como histórica.' },
   { id: 'pdi', nome: 'PDI', texto: 'Exportação de objetivos e de tarefas do PDI da Mindsight, por rodada (ano).' },
   { id: 'cargos', nome: 'Cargos críticos (Sucessão)', texto: 'Planilha de mapeamento: cargo, setor, nível e a pontuação nos 6 critérios de criticidade.' },
+  { id: 'indicados', nome: 'Indicados (Sucessão)', texto: 'Planilha de indicados de ciclos feitos na Mindsight: nome, gestor e área.' },
   { id: 'teste', nome: 'Teste Mindsight (Sucessão)', texto: 'Resultado do teste dos indicados: Match, fit cultural e atributos, por ciclo da AVD.' },
 ] as const
 
@@ -31,7 +32,7 @@ export default function Importacoes() {
       {atual.id === 'base' && <ImportarBase />}
       {atual.id === 'rodadas' && <ImportarResultados />}
       {atual.id === 'pdi' && <ImportarPdi />}
-      {(atual.id === 'cargos' || atual.id === 'teste') && <ImportarSucessao key={atual.id} tipo={atual.id} />}
+      {(atual.id === 'cargos' || atual.id === 'teste' || atual.id === 'indicados') && <ImportarSucessao key={atual.id} tipo={atual.id} />}
     </>
   )
 }

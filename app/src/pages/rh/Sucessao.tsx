@@ -11,15 +11,17 @@ import Paginacao, { usePagina } from '../../components/Paginacao'
 
 interface Validacao { decisao: 'aprovado' | 'reprovado'; obs: string | null; por_nome: string | null; em: string }
 interface Linha {
-  id: string; ano: number; origem: 'avd' | 'manual'; validacoes: Partial<Record<Etapa, Validacao>>
+  id: string; ano: number; origem: 'avd' | 'manual' | 'importacao'; validacoes: Partial<Record<Etapa, Validacao>>
   pessoa_id: string; nome: string; cargo: string | null; area: string | null; ativo: boolean; data_admissao: string | null
   gestor_id: string | null; gestor_nome: string | null; gestor_cargo: string | null
   cargo_informado: string | null; cargo_alvo: string | null; cargo_confere: boolean | null
+  gestor_informado: string | null; area_informada: string | null
   faixa: string | null; nota: number | null; cargo_pontos: number | null; cargo_critico: boolean | null
   match: number | null; fit: number | null; teste_origem: string | null
 }
 interface Config { match_entrada: number; match_promocao: number; fit_minimo: number; prontidao_a: number; criticidade_minima: number }
 type Etapa = 'indicacao' | 'avd' | 'cargo' | 'teste' | 'comite'
+const ANO_INICIO_HISTORICO = 2025
 
 const ETAPAS: { id: Etapa; nome: string; curto: string }[] = [
   { id: 'indicacao', nome: 'Indicação do gestor', curto: 'Indicação' },
@@ -60,6 +62,7 @@ export default function Sucessao() {
   const [params, setParams] = useSearchParams()
   const aba = params.get('aba') ?? 'elegiveis'
   const [anos, setAnos] = useState<number[]>([])
+  const [historicos, setHistoricos] = useState<Set<number>>(new Set())
   const ano = Number(params.get('ano') ?? anos[0] ?? new Date().getFullYear())
   const [lista, setLista] = useState<Linha[] | null>(null)
   const [cfg, setCfg] = useState<Config>({ match_entrada: 45, match_promocao: 55, fit_minimo: 65, prontidao_a: 65, criticidade_minima: 50 })
@@ -68,11 +71,15 @@ export default function Sucessao() {
   const [filtro, setFiltro] = useState('')
   const [busca, setBusca] = useState('')
   const [lendo, setLendo] = useState(false)
+  const historico = historicos.has(ano)
   const mudar = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n })
 
   useEffect(() => {
-    supabase.from('rodadas').select('ano').eq('tipo', 'avaliativo').neq('status', 'historica').then(({ data: d }) => {
-      const a = [...new Set([new Date().getFullYear(), ...((d as { ano: number }[]) ?? []).map((x) => x.ano)])].sort((x, y) => y - x)
+    // Ciclos da AVD e, a partir de 2025, os ciclos que vieram da Mindsight (indicados importados por planilha)
+    supabase.from('rodadas').select('ano, status').eq('tipo', 'avaliativo').then(({ data: d }) => {
+      const rs = ((d as { ano: number; status: string }[]) ?? []).filter((x) => x.status !== 'historica' || x.ano >= ANO_INICIO_HISTORICO)
+      const a = [...new Set([new Date().getFullYear(), ...rs.map((x) => x.ano)])].sort((x, y) => y - x)
+      setHistoricos(new Set(rs.filter((x) => x.status === 'historica' && !rs.some((y) => y.ano === x.ano && y.status !== 'historica')).map((x) => x.ano)))
       setAnos(a)
     })
     supabase.from('sucessao_config').select('*').eq('id', 1).single().then(({ data: d }) => d && setCfg(d as Config))
@@ -124,11 +131,15 @@ export default function Sucessao() {
     <>
       <div className="cabecalho">
         <div><div className="migalha">Visão Gente e Gestão</div><h1>Programa de Sucessão</h1>
-          <span className="muted">Indicados no pré-work do gestor do Ciclo Avaliativo. Cada etapa só avança com a validação do RH.</span></div>
+          <span className="muted">{historico
+            ? `Ciclo AVD ${ano} veio da Mindsight: os indicados entram pela planilha de indicados. Cada etapa só avança com a validação do RH.`
+            : 'Indicados no pré-work do gestor do Ciclo Avaliativo. Cada etapa só avança com a validação do RH.'}</span></div>
         <div className="linha">
           <select value={ano} onChange={(e) => mudar('ano', e.target.value)} aria-label="Ciclo">{anos.map((a) => <option key={a} value={a}>Ciclo AVD {a}</option>)}</select>
           {aba === 'elegiveis' && <button onClick={exportar} disabled={!vis.length}>Exportar planilha</button>}
-          {aba === 'elegiveis' && <button className="primario" onClick={lerAvd} disabled={lendo}>{lendo ? 'Lendo…' : 'Ler indicações da AVD'}</button>}
+          {aba === 'elegiveis' && (historico
+            ? <Link className="botao primario" to="/rh/configuracao?aba=importar&tipo=indicados">Importar indicados</Link>
+            : <button className="primario" onClick={lerAvd} disabled={lendo}>{lendo ? 'Lendo…' : 'Ler indicações da AVD'}</button>)}
         </div>
       </div>
 
@@ -158,7 +169,9 @@ export default function Sucessao() {
             </div>
             {lista.length === 0 && (
               <div className="aviso neutro" style={{ margin: 12 }}>
-                Nenhuma indicação no Ciclo AVD {ano}. Clique em <strong>Ler indicações da AVD</strong> depois que os gestores enviarem o pré-work, ou inclua uma indicação manualmente.
+                {historico
+                  ? <>Nenhuma indicação no Ciclo AVD {ano}. Use <strong>Importar indicados</strong> com a planilha de indicados do programa (NOME, GESTOR, ÁREA), ou inclua uma indicação manualmente.</>
+                  : <>Nenhuma indicação no Ciclo AVD {ano}. Clique em <strong>Ler indicações da AVD</strong> depois que os gestores enviarem o pré-work, ou inclua uma indicação manualmente.</>}
               </div>
             )}
             {lista.length > 0 && (
@@ -233,6 +246,8 @@ function GavetaSucessao({ l, cfg, conflito, onFechar, onMudou }: { l: Linha; cfg
   const evidencia: Record<Etapa, React.ReactNode> = {
     indicacao: l.origem === 'manual'
       ? <>Incluída manualmente pelo RH. Cargo alvo: <strong>{l.cargo_alvo ?? '—'}</strong> (cargo do gestor).</>
+      : l.origem === 'importacao'
+      ? <>Importada da planilha de indicados do ciclo {l.ano} (pré-work feito na Mindsight). Gestor que indicou: <strong>{l.gestor_informado ?? l.gestor_nome ?? '—'}</strong>{l.area_informada && <>, área {l.area_informada}</>}. Cargo alvo: <strong>{l.cargo_alvo ?? '—'}</strong> (cargo do gestor).</>
       : <>No pré-work, {l.gestor_nome ?? 'o gestor'} respondeu <strong>Sim</strong> para "possível par" e, em "Em quais cargos?", escreveu: <strong>“{l.cargo_informado || 'sem resposta'}”</strong>.<br />Cargo do gestor: <strong>{l.cargo_alvo ?? '—'}</strong>. Só vale a indicação para o cargo do próprio gestor.</>,
     avd: <>Ciclo Avaliativo {l.ano}: {l.faixa ? <>faixa <strong>{l.faixa}</strong>{l.nota != null && <> (nota {num(l.nota, 2)})</>}</> : 'resultado ainda não calculado'}. Regra: ter sido classificado como Consolidado.</>,
     cargo: <>Cargo à sucessão: <strong>{l.cargo_alvo ?? '—'}</strong>: {l.cargo_pontos == null ? 'não está na lista de cargos críticos' : <><strong>{l.cargo_pontos} pontos</strong> (mínimo {cfg.criticidade_minima})</>}. <Link to="/rh/sucessao?aba=cargos">Ver cargos críticos</Link></>,
