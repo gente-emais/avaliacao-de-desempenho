@@ -24,6 +24,7 @@ const PainelDesenvolvimento = lazy(() => import('./pages/rh/PainelDesenvolviment
 const Sucessao = lazy(() => import('./pages/rh/Sucessao'))
 const PdiColaboradores = lazy(() => import('./pages/rh/PdiColaboradores'))
 const Organograma = lazy(() => import('./pages/rh/Organograma'))
+const EvolucaoEquipe = lazy(() => import('./pages/participante/EvolucaoEquipe'))
 import Visoes from './pages/Visoes'
 import { opcoesVisao, visaoGuardada } from './lib/visao'
 
@@ -61,6 +62,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route index element={<Inicio visao="colaborador" />} />
             <Route path="gestor" element={<Protegido gestor><Inicio visao="gestor" /></Protegido>} />
             <Route path="gestor/diario" element={<Protegido gestor><Diario key="equipe" equipe /></Protegido>} />
+            <Route path="gestor/evolucao" element={<Protegido gestor><EvolucaoEquipe /></Protegido>} />
             <Route path="autoavaliacao" element={<Navigate to="/?aba=avaliativo" replace />} />
             <Route path="diario" element={<Diario />} />
             <Route path="equipe" element={<Equipe />} />

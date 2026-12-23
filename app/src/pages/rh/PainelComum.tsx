@@ -28,7 +28,7 @@ export interface Detalhe { titulo: string; sub?: string; acoes?: string[]; colun
 
 // Matriz 9box oficial Emais: [resultados][competências] com número, nome e encaminhamento de cada box
 interface Box { num: number; nome: string; bg: string; fg: string; acoes: string[] }
-const BOX: Box[][] = [
+export const BOX: Box[][] = [
   [
     { num: 1, nome: 'Resultado abaixo do esperado e competências a desenvolver', bg: '#9e3a55', fg: '#ffffff', acoes: ['Criar Plano de Recuperação (3 a 6 meses)', 'Planejar transição/substituição', 'Efetivar o desligamento'] },
     { num: 2, nome: 'Resultado abaixo do esperado e competências em desenvolvimento', bg: '#d2d8d8', fg: '#2f4858', acoes: ['Garantir que terá todas as ferramentas para suportar sua performance nos resultados', 'Entender suas dificuldades para o atingimento das metas', 'Novo colaborador: avaliar e dar maior suporte às pessoas com 6 meses de empresa e/ou na função', 'Criar Plano de Recuperação (6 meses)'] },
