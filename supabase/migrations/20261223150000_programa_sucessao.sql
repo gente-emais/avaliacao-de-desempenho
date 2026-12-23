@@ -237,13 +237,14 @@ begin
   if not public.eh_admin() then raise exception 'Apenas o RH administrador'; end if;
   drop table if exists _t;
   create temp table _t on commit drop as
-  select l.nome, (l.match)::numeric as match, (l.fit)::numeric as fit, coalesce(l.atributos, '{}'::jsonb) as atributos,
-         (select array_agg(p.id order by p.ativo desc) from public.pessoas p where public._norm(p.nome) = public._norm(l.nome)) as ids,
-         (select count(*) filter (where p.ativo) from public.pessoas p where public._norm(p.nome) = public._norm(l.nome)) as ativos
-    from jsonb_to_recordset(p_linhas) as l(nome text, match numeric, fit numeric, atributos jsonb)
-   where public._norm(l.nome) is not null;
-  alter table _t add column pessoa_id uuid;
-  update _t set pessoa_id = case when cardinality(ids) = 1 or ativos = 1 then ids[1] end;
+  select x.*, case when cardinality(x.ids) = 1 or x.ativos = 1 then x.ids[1] end as pessoa_id
+    from (
+      select l.nome, (l.match)::numeric as match, (l.fit)::numeric as fit, coalesce(l.atributos, '{}'::jsonb) as atributos,
+             (select array_agg(p.id order by p.ativo desc) from public.pessoas p where public._norm(p.nome) = public._norm(l.nome)) as ids,
+             (select count(*) filter (where p.ativo) from public.pessoas p where public._norm(p.nome) = public._norm(l.nome)) as ativos
+        from jsonb_to_recordset(p_linhas) as l(nome text, match numeric, fit numeric, atributos jsonb)
+       where public._norm(l.nome) is not null
+    ) x;
 
   v := jsonb_build_object(
     'linhas', (select count(*) from _t),
