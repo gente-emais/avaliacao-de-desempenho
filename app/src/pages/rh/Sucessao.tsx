@@ -70,7 +70,6 @@ export default function Sucessao() {
   const [aberto, setAberto] = useState<string | null>(null)
   const [filtro, setFiltro] = useState('')
   const [busca, setBusca] = useState('')
-  const [lendo, setLendo] = useState(false)
   const historico = historicos.has(ano)
   const mudar = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n })
 
@@ -86,18 +85,12 @@ export default function Sucessao() {
   }, [])
   async function carregar() {
     setLista(null)
+    // ciclo da AVD: relê o pré-work dos gestores antes de mostrar (o banco já faz isso a cada envio; aqui é só garantia)
+    if (!historico) await rpc('sincronizar_sucessao', { p_ano: ano }).catch(() => null)
     try { setLista(await rpc<Linha[]>('sucessao_lista', { p_ano: ano })) } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }); setLista([]) }
   }
   useEffect(() => { if (anos.length) carregar() }, [ano, anos.length])
 
-  async function lerAvd() {
-    setLendo(true); setMsg(null)
-    try {
-      const r = await rpc<{ lidas: number; gravadas: number; removidas: number }>('sincronizar_sucessao', { p_ano: ano })
-      setMsg({ t: `Pré-work dos gestores lido: ${r.lidas} indicação(ões) com "Sim" no Ciclo Avaliativo ${ano}${r.removidas ? `; ${r.removidas} saiu(saíram) porque o gestor mudou a resposta` : ''}. Só entram avaliações enviadas pelo gestor.`, c: 'ok' })
-      carregar()
-    } catch (e) { setMsg({ t: (e as Error).message, c: 'erro' }) } finally { setLendo(false) }
-  }
 
   // Regra de 1 indicado por time (exceto sucessão de Diretoria ou Presidência): avisa e marca o de maior nota
   const conflitos = useMemo(() => {
@@ -133,13 +126,11 @@ export default function Sucessao() {
         <div><div className="migalha">Visão Gente e Gestão</div><h1>Programa de Sucessão</h1>
           <span className="muted">{historico
             ? `Ciclo AVD ${ano} veio da Mindsight: os indicados entram pela planilha de indicados. Cada etapa só avança com a validação do RH.`
-            : 'Indicados no pré-work do gestor do Ciclo Avaliativo. Cada etapa só avança com a validação do RH.'}</span></div>
+            : 'As indicações entram sozinhas quando o gestor envia o pré-work do Ciclo Avaliativo (Sim em "possível par" e o cargo dele em "Em quais cargos?"). Cada etapa só avança com a validação do RH.'}</span></div>
         <div className="linha">
           <select value={ano} onChange={(e) => mudar('ano', e.target.value)} aria-label="Ciclo">{anos.map((a) => <option key={a} value={a}>Ciclo AVD {a}</option>)}</select>
           {aba === 'elegiveis' && <button onClick={exportar} disabled={!vis.length}>Exportar planilha</button>}
-          {aba === 'elegiveis' && (historico
-            ? <Link className="botao primario" to="/rh/configuracao?aba=importar&tipo=indicados">Importar indicados</Link>
-            : <button className="primario" onClick={lerAvd} disabled={lendo}>{lendo ? 'Lendo…' : 'Ler indicações da AVD'}</button>)}
+          {aba === 'elegiveis' && historico && <Link className="botao primario" to="/rh/configuracao?aba=importar&tipo=indicados">Importar indicados</Link>}
         </div>
       </div>
 
@@ -171,7 +162,7 @@ export default function Sucessao() {
               <div className="aviso neutro" style={{ margin: 12 }}>
                 {historico
                   ? <>Nenhuma indicação no Ciclo AVD {ano}. Use <strong>Importar indicados</strong> com a planilha de indicados do programa (NOME, GESTOR, ÁREA), ou inclua uma indicação manualmente.</>
-                  : <>Nenhuma indicação no Ciclo AVD {ano}. Clique em <strong>Ler indicações da AVD</strong> depois que os gestores enviarem o pré-work, ou inclua uma indicação manualmente.</>}
+                  : <>Nenhuma indicação no Ciclo AVD {ano} ainda. Elas aparecem aqui sozinhas à medida que os gestores enviam o pré-work com Sim em "possível par".</>}
               </div>
             )}
             {lista.length > 0 && (
