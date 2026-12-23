@@ -45,7 +45,8 @@ export function tituloTarefa(tipo: TipoRodada, grupo: Grupo, avaliado: string, s
 
 export function baixarCsv(nome: string, linhas: (string | number | null | undefined)[][]) {
   const csv = linhas
-    .map((l) => l.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';'))
+    // texto que começa com = + - @ vira fórmula no Excel: um apóstrofo na frente mantém como texto
+    .map((l) => l.map((c) => { const t = typeof c === 'number' ? String(c) : String(c ?? '').replace(/^([=+\-@\t\r])/, "'$1"); return `"${t.replace(/"/g, '""')}"` }).join(';'))
     .join('\n')
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
