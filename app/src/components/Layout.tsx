@@ -70,6 +70,7 @@ export default function Layout() {
               <NavLink to="/rh/desenvolvimento">Painel · Desenvolvimento</NavLink>
               <NavLink to="/rh/rodadas">Rodadas e resultados</NavLink>
               <NavLink to="/rh/pdi">PDI dos colaboradores</NavLink>
+              <NavLink to="/rh/sucessao">Programa de Sucessão</NavLink>
               <NavLink to="/rh/pessoas">Base de colaboradores</NavLink>
               <NavLink to="/rh/organograma">Organograma</NavLink>
               {ehAdmin && <NavLink to="/rh/configuracao">Configuração</NavLink>}
