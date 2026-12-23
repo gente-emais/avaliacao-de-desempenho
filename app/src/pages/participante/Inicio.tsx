@@ -65,7 +65,7 @@ export default function Inicio({ visao = 'colaborador' }: { visao?: 'colaborador
       supabase.from('avaliacoes').select(SELECT).eq('avaliador_id', eu.id).neq('status', 'cancelada').neq('rodada.status', 'rascunho'),
       supabase.from('avaliacoes').select(SELECT).eq('grupo', 'gestor').eq('status', 'enviada').neq('avaliador_id', eu.id),
       supabase.from('avaliacoes').select(SELECT).eq('grupo', 'gestor').eq('status', 'concluida').eq('rodada.tipo', 'contratacao'),
-      supabase.from('avaliacoes').select('rodada:rodadas!inner(id, ano, tipo, status)').neq('rodada.status', 'rascunho').neq('status', 'cancelada')
+      supabase.from('avaliacoes').select('grupo, avaliador_id, rodada:rodadas!inner(id, ano, tipo, status)').neq('rodada.status', 'rascunho').neq('status', 'cancelada')
         .or(`avaliador_id.eq.${eu.id},avaliado_id.eq.${eu.id}`),
       supabase.from('resultados').select('rodada:rodadas!inner(id, ano, tipo, status)').eq('pessoa_id', eu.id),
       supabase.from('pdi_objetivos').select('id, nome, fim, ano, status, tarefas:pdi_tarefas(concluida)').eq('pessoa_id', eu.id).order('fim'),
@@ -83,7 +83,10 @@ export default function Inicio({ visao = 'colaborador' }: { visao?: 'colaborador
 
     // anos (rodadas) por processo: onde tenho algo, mais as rodadas com resultado meu (inclui as históricas)
     const porTipo: Record<string, Map<string, Ano>> = {}
-    for (const x of [...((todas.data as unknown as { rodada: Ano & { tipo: string; status: string } }[]) ?? []), ...((res.data as unknown as { rodada: Ano & { tipo: string; status: string } }[]) ?? [])]) {
+    // na visão do colaborador, as rodadas em que só atuo como gestor não entram
+    const todasDaVisao = ((todas.data as unknown as { grupo: string; avaliador_id: string; rodada: Ano & { tipo: string; status: string } }[]) ?? [])
+      .filter((x) => gestor ? x.grupo === 'gestor' : !(x.grupo === 'gestor' && x.avaliador_id === eu.id))
+    for (const x of [...todasDaVisao, ...((res.data as unknown as { rodada: Ano & { tipo: string; status: string } }[]) ?? [])]) {
       const ro = x.rodada
       ;(porTipo[ro.tipo] ||= new Map()).set(ro.id, { id: ro.id, ano: ro.ano, aberta: ro.status === 'aberta' })
     }

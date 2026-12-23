@@ -65,8 +65,9 @@ export default function MinhasRodadas({ tipo }: { tipo: TipoRodada }) {
       .or(`avaliador_id.eq.${eu.id},avaliado_id.eq.${eu.id}`)
       .then(({ data }) => {
         const l = ((data as unknown as Item[]) ?? []).filter((x) =>
-          // o que eu preencho, e o registro do gestor sobre mim na Contratação e no Feedback (as avaliações sobre mim no Ciclo ficam em Meu resultado)
-          x.avaliador_id === eu.id || (x.avaliado_id === eu.id && x.grupo === 'gestor' && tipo !== 'avaliativo' && x.status === 'concluida'))
+          // Visão do colaborador: só o que eu preencho como colaborador (autoavaliação, avaliar o gestor, pares) e o
+          // registro do gestor sobre mim na Contratação e no Feedback. O que eu preencho como gestor fica na visão do gestor.
+          (x.avaliador_id === eu.id && x.grupo !== 'gestor') || (x.avaliado_id === eu.id && x.grupo === 'gestor' && tipo !== 'avaliativo' && x.status === 'concluida'))
         setItens(l)
       })
     // Ciclo Avaliativo: rodadas em que tenho resultado e nenhum formulário (ex.: importadas da Mindsight)
