@@ -86,9 +86,12 @@ export default function Pessoas() {
     setMsg(error ? { t: error.message, c: 'erro' } : { t: `${p.nome} inativado(a).`, c: 'ok' }); carregarBase()
   }
   async function verHistorico(p: PessoaLista) {
-    const { data } = await supabase.from('resultados').select('faixa_nome, nota_final, rodada:rodadas(nome, ano)').eq('pessoa_id', p.id)
-    const l = ((data as unknown as { faixa_nome: string | null; nota_final: number | null; rodada: { nome: string; ano: number } }[]) ?? [])
-      .map((x) => ({ ano: x.rodada.ano, rodada: x.rodada.nome, faixa: x.faixa_nome, nota: x.nota_final })).sort((a, b) => b.ano - a.ano)
+    // a nota em número só vem pela função do RH administrador
+    const data = await rpc<{ rodada_id: string; faixa_nome: string | null; nota_final: number | null }[]>('resultados_com_nota', { p_pessoa: p.id }).catch(() => [])
+    const { data: rs } = data.length ? await supabase.from('rodadas').select('id, nome, ano').in('id', data.map((x) => x.rodada_id)) : { data: [] }
+    const rMap = Object.fromEntries(((rs as { id: string; nome: string; ano: number }[]) ?? []).map((x) => [x.id, x]))
+    const l = data.filter((x) => rMap[x.rodada_id])
+      .map((x) => ({ ano: rMap[x.rodada_id].ano, rodada: rMap[x.rodada_id].nome, faixa: x.faixa_nome, nota: x.nota_final })).sort((a, b) => b.ano - a.ano)
     setHistorico({ id: p.id, nome: p.nome, linhas: l })
   }
   function exportarBase() {

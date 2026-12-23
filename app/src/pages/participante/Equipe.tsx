@@ -9,7 +9,7 @@ import HistoricoRespostas from '../../components/HistoricoRespostas'
 import { carregarJornada, type Jornada } from '../../components/JornadaAvd'
 
 interface Av { id: string; grupo: Grupo; status: StatusAvaliacao; avaliado_id: string; avaliador_id: string; rodada: { id: string; nome: string; tipo: TipoRodada; status: string }; aceite: { aceito_em: string } | { aceito_em: string }[] | null }
-interface Res { pessoa_id: string; nota_final: number | null; faixa_nome: string | null; rodada: { nome: string } }
+interface Res { pessoa_id: string; faixa_nome: string | null; rodada: { nome: string } }
 
 const TIPO_CURTO: Record<TipoRodada, string> = { contratacao: 'Contratação', avaliativo: 'Avaliação', feedback: 'Feedback' }
 const ORDEM_TIPO: Record<TipoRodada, number> = { contratacao: 1, avaliativo: 2, feedback: 3 }
@@ -38,7 +38,7 @@ export default function Equipe() {
       const [a, r, pf, fe] = await Promise.all([
         supabase.from('avaliacoes').select('id, grupo, status, avaliado_id, avaliador_id, rodada:rodadas!inner(id, nome, tipo, status), aceite:aceites(aceito_em)')
           .in('avaliado_id', ids).eq('rodada.status', 'aberta').neq('status', 'cancelada'),
-        supabase.from('resultados').select('pessoa_id, nota_final, faixa_nome, rodada:rodadas(nome)').in('pessoa_id', ids).order('calculado_em', { ascending: false }),
+        supabase.from('resultados').select('pessoa_id, faixa_nome, rodada:rodadas(nome)').in('pessoa_id', ids).order('calculado_em', { ascending: false }),
         supabase.from('perfis').select('id, nome'),
         supabase.from('rodada_participantes').select('pessoa_id, motivo_inelegivel, rodada:rodadas!inner(nome, tipo, status)')
           .in('pessoa_id', ids).eq('aprovado', false).eq('rodada.status', 'aberta'),

@@ -43,7 +43,7 @@ export default function Formulario() {
   const [faltando, setFaltando] = useState<{ pergunta_id: number; bloco: string; pergunta: string; motivo: string }[]>([])
   const [salvoEm, setSalvoEm] = useState<string>('')
   const [erro, setErro] = useState('')
-  const [notaRevisao, setNotaRevisao] = useState<number | null>(null)
+  const [faixaCalc, setFaixaCalc] = useState<string | null>(null)
   const [ajuste, setAjuste] = useState('')
   const [faixasRev, setFaixasRev] = useState<{ nome: string; minimo: number; maximo: number }[]>([])
   const [comentario, setComentario] = useState('')
@@ -103,7 +103,7 @@ export default function Formulario() {
       }
       // Revisão do gestor acima
       if (aval.status === 'enviada' && aval.avaliador.gestor_id === eu?.id) {
-        setNotaRevisao(await rpc<number>('nota_da_avaliacao', { p_avaliacao: aval.id, p_so_nota: true }))
+        setFaixaCalc(await rpc<string | null>('faixa_da_avaliacao', { p_avaliacao: aval.id }))
         const { data: fx } = await supabase.from('faixas_classificacao').select('nome, minimo, maximo').eq('rodada_id', aval.rodada.id).order('ordem')
         setFaixasRev(((fx as { nome: string; minimo: number; maximo: number }[]) ?? []).map((f) => ({ ...f, minimo: Number(f.minimo), maximo: Number(f.maximo) })))
       }
@@ -200,7 +200,6 @@ export default function Formulario() {
   // Autoavaliação: o próprio diário (registros da pessoa e do gestor). Gestor: o que ele registrou no diário do liderado.
   const ehAuto = av.grupo === 'auto'
   const mostraBalao = editavel && (av.grupo === 'gestor' || ehAuto) && av.rodada.tipo === 'avaliativo'
-  const faixaCalc = notaRevisao == null ? null : faixasRev.find((f) => Math.round(notaRevisao * 100) / 100 >= f.minimo && Math.round(notaRevisao * 100) / 100 <= f.maximo)?.nome ?? null
   const inicioDaVisao = visaoGuardada() === 'gestor' ? '/gestor' : '/'
   return (
     <>

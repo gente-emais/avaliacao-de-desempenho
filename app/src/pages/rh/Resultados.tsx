@@ -44,11 +44,15 @@ export default function Resultados({ embutido = false }: { embutido?: boolean })
   async function carregar() {
     if (!rodadaId || (rodada && rodada.tipo !== 'avaliativo')) return
     const [{ data: r }, { data: f }, { data: rl }] = await Promise.all([
-      supabase.from('resultados').select('pessoa_id, nota_calculada, nota_final, nota_autoavaliacao, faixa_nome, pessoa:pessoas(nome, area, gestor_id)').eq('rodada_id', rodadaId),
+      // a nota em número só vem pela função do RH administrador
+      rpc<Omit<Res, 'pessoa'>[]>('resultados_com_nota', { p_rodada: rodadaId }).then((d) => ({ data: d })),
       supabase.from('faixas_classificacao').select('nome, minimo, maximo, ordem').eq('rodada_id', rodadaId).order('ordem'),
       supabase.from('rodadas').select('*').eq('id', rodadaId).single(),
     ])
-    const lista = (r as unknown as (Res & { pessoa: { gestor_id: string | null } })[]) ?? []
+    const brutos = (r as unknown as Omit<Res, 'pessoa'>[]) ?? []
+    const { data: ps } = brutos.length ? await supabase.from('pessoas').select('id, nome, area, gestor_id').in('id', brutos.map((x) => x.pessoa_id)) : { data: [] }
+    const pMap = Object.fromEntries(((ps as { id: string; nome: string; area: string | null; gestor_id: string | null }[]) ?? []).map((x) => [x.id, x]))
+    const lista = brutos.map((x) => ({ ...x, pessoa: pMap[x.pessoa_id] ?? null })) as unknown as (Res & { pessoa: { gestor_id: string | null } })[]
     const nomes = await nomesPorId(lista.map((x) => x.pessoa?.gestor_id))
     setRes(lista.map((x) => ({ ...x, pessoa: x.pessoa && { ...x.pessoa, gestor: x.pessoa.gestor_id && nomes[x.pessoa.gestor_id] ? { nome: nomes[x.pessoa.gestor_id] } : null } }))
       .sort((a, b) => Number(b.nota_final) - Number(a.nota_final)))

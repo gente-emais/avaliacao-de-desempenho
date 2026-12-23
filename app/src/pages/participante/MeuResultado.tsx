@@ -4,7 +4,7 @@ import HistoricoRespostas from '../../components/HistoricoRespostas'
 import { useAuth } from '../../lib/auth'
 
 // Devolutiva do colaborador: mostra só a classificação (faixa), sem notas numéricas.
-interface Res { rodada_id: string; nota_final: number | null; nota_autoavaliacao: number | null; faixa_nome: string | null; rodada: { nome: string; ano: number } }
+interface Res { rodada_id: string; faixa_nome: string | null; faixa_autoavaliacao: string | null; rodada: { nome: string; ano: number } }
 interface Faixa { nome: string; minimo: number; maximo: number; ordem: number }
 interface BlocoMedia { nome: string; gestor: number | null; auto: number | null }
 interface Resp { rotulo: string | null; texto: string | null; evidencia: string | null; valor: number | null }
@@ -27,7 +27,7 @@ export default function MeuResultado() {
 
   useEffect(() => {
     if (!eu) return
-    supabase.from('resultados').select('rodada_id, nota_final, nota_autoavaliacao, faixa_nome, rodada:rodadas(nome, ano)')
+    supabase.from('resultados').select('rodada_id, faixa_nome, faixa_autoavaliacao, rodada:rodadas(nome, ano)')
       .eq('pessoa_id', eu.id).order('calculado_em', { ascending: false })
       .then(({ data }) => {
         // mais recente primeiro, pelo ano da rodada (as importadas da Mindsight têm data de cálculo de hoje)
@@ -112,7 +112,7 @@ export default function MeuResultado() {
     : passo > 0 ? { t: `Subiu ${passo > 1 ? `${passo} faixas` : 'uma faixa'} em relação a ${anterior.rodada.ano}`, s: '↑', c: 'ok' }
     : passo < 0 ? { t: `Ficou ${-passo > 1 ? `${-passo} faixas` : 'uma faixa'} abaixo de ${anterior.rodada.ano}`, s: '↓', c: 'pend' }
     : { t: `Manteve a mesma faixa de ${anterior.rodada.ano}`, s: '=', c: 'info' }
-  const auto = faixaDe(atual?.nota_autoavaliacao ?? null)
+  const auto = atual?.faixa_autoavaliacao ?? null
 
   return (
     <>
@@ -130,7 +130,7 @@ export default function MeuResultado() {
         <span className="muted">Sua classificação</span>
         <div className="linha" style={{ alignItems: 'baseline', gap: 16 }}>
           <span style={{ fontSize: 40, fontWeight: 800, color: 'var(--verde-escuro)', lineHeight: 1.1 }}>{atual?.faixa_nome}</span>
-          {auto && <span className="muted">Na sua autoavaliação: <strong>{auto.nome}</strong></span>}
+          {auto && <span className="muted">Na sua autoavaliação: <strong>{auto}</strong></span>}
           {tendencia && <span className={`pill ${tendencia.c}`} style={{ fontSize: 14, padding: '6px 12px' }}>{tendencia.s} {tendencia.t}</span>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${faixas.length || 1}, minmax(0, 1fr))`, gap: 6 }}>

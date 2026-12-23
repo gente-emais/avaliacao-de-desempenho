@@ -153,7 +153,7 @@ reset role;
 select pg_temp.como('00000000-0000-0000-0000-000000000001');
 select '5b calcular: ' || public.calcular_resultados('11111111-1111-1111-1111-111111111111')::text;
 select '5c ' || p.nome || ' calculada ' || r.nota_calculada || ' final ' || r.nota_final || ' faixa ' || coalesce(r.faixa_nome, '-') || ' auto ' || coalesce(r.nota_autoavaliacao::text, '-')
-  from public.resultados r join public.pessoas p on p.id = r.pessoa_id order by p.nome;
+  from public.resultados_com_nota('11111111-1111-1111-1111-111111111111') r join public.pessoas p on p.id = r.pessoa_id order by p.nome;
 select '5d acompanhamento linhas: ' || count(*) from public.acompanhamento_rodada('11111111-1111-1111-1111-111111111111');
 reset role;
 

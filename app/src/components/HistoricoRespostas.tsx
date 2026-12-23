@@ -13,8 +13,7 @@ interface Linha {
   rodada: { id: string; nome: string; ano: number; tipo: TipoRodada }
   avaliado?: { id: string; nome: string } | null
 }
-interface Res { rodada_id: string; faixa_nome: string | null; nota_autoavaliacao: number | null }
-interface Faixa { nome: string; minimo: number; maximo: number }
+interface Res { rodada_id: string; faixa_nome: string | null; faixa_autoavaliacao: string | null }
 
 const ORDEM_TIPO: Record<TipoRodada, number> = { contratacao: 0, avaliativo: 1, feedback: 2 }
 const TITULO_GRUPO: Record<TipoRodada, Record<string, string>> = {
@@ -137,7 +136,6 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
   const [doTime, setDoTime] = useState<Linha[]>([])
   const [res, setRes] = useState<Res[]>([])
-  const [faixas, setFaixas] = useState<Faixa[]>([])
   const [rodadaSel, setRodadaSel] = useState<string>('')
   const [abertos, setAbertos] = useState<Set<string>>(new Set())
   const [pgTime, setPgTime] = useState(1)
@@ -148,17 +146,15 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
       supabase.from('historico_respostas')
         .select('id, grupo, bloco, pergunta, tipo, resposta, nota, classificacao, ordem, avaliador_nome, rodada:rodadas!inner(id, nome, ano, tipo)')
         .eq('avaliado_id', pessoaId).order('id').limit(5000),
-      supabase.from('resultados').select('rodada_id, faixa_nome, nota_autoavaliacao, rodada:rodadas!inner(status)')
+      supabase.from('resultados').select('rodada_id, faixa_nome, faixa_autoavaliacao, rodada:rodadas!inner(status)')
         .eq('pessoa_id', pessoaId).eq('rodada.status', 'historica'),
-      supabase.from('faixas_classificacao').select('nome, minimo, maximo').is('rodada_id', null).order('ordem'),
       supabase.from('historico_respostas')
         .select('id, grupo, bloco, pergunta, tipo, resposta, nota, classificacao, ordem, avaliador_nome, rodada:rodadas!inner(id, nome, ano, tipo), avaliado:pessoas!historico_respostas_avaliado_id_fkey(id, nome)')
         .eq('avaliador_id', pessoaId).eq('grupo', 'gestor').neq('avaliado_id', pessoaId).order('id').limit(20000),
-    ]).then(([h, r, f, t]) => {
+    ]).then(([h, r, t]) => {
       setLinhas((h.data as unknown as Linha[]) ?? [])
       setDoTime((t.data as unknown as Linha[]) ?? [])
       setRes((r.data as unknown as Res[]) ?? [])
-      setFaixas((f.data as Faixa[]) ?? [])
     })
   }, [pessoaId])
 
@@ -204,9 +200,7 @@ export default function HistoricoRespostas({ pessoaId, titulo = 'Histórico da M
   if (linhas === null) return <section className="card"><h2>{titulo}</h2><p className="muted">Carregando…</p></section>
   if (!rodadas.length) return somenteRodada ? <section className="card"><h2>{titulo}</h2><p className="muted">Nada registrado para esta pessoa nesta rodada.</p></section> : null
   const resultado = atual ? res.find((r) => r.rodada_id === atual.id) : undefined
-  const faixaAuto = resultado?.nota_autoavaliacao != null
-    ? faixas.find((f) => Number(resultado.nota_autoavaliacao) >= Number(f.minimo) && Number(resultado.nota_autoavaliacao) <= Number(f.maximo))?.nome ?? null
-    : null
+  const faixaAuto = resultado?.faixa_autoavaliacao ?? null
 
   return (
     <section className="card" id="historico-respostas">
