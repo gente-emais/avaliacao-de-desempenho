@@ -6,16 +6,15 @@ import { buscarTudo } from '../../lib/pdiDados'
 import Paginacao, { usePagina } from '../../components/Paginacao'
 import { BOX, COR_FAIXA, TXT_FAIXA, GavetaDetalhe, type Cel, type Detalhe } from '../rh/PainelComum'
 
-// Visão do gestor: evolução dos liderados em cada Ciclo Avaliativo (faixa e nota), Matriz 9box do time e PDI.
+// Visão do gestor: evolução dos liderados em cada Ciclo Avaliativo, Matriz 9box do time e PDI.
+// Só os termos das faixas aparecem (nunca a nota em número); subir, manter ou cair é medido pela faixa.
 // O gestor vê os diretos (inclusive como gestor secundário) e, se quiser, os liderados dos gestores do time dele.
 // O histórico é o da pessoa, mesmo nos ciclos em que ela tinha outro gestor.
 
-interface Res { pessoa_id: string; nota_final: number | null; nota_autoavaliacao: number | null; faixa_nome: string | null; rodada: { ano: number; tipo: string } }
+interface Res { pessoa_id: string; faixa_nome: string | null; rodada: { ano: number; tipo: string } }
 interface Obj { pessoa_id: string; ano: number; nome: string; status: string; fim: string | null; tarefas: { status: string }[] }
 interface Faixa { nome: string; minimo: number; maximo: number }
 
-const fmt = (n: number | null | undefined) => (n == null ? '—' : Number(n).toFixed(2).replace('.', ','))
-const sinal = (n: number) => (n > 0 ? `+${fmt(n)}` : fmt(n))
 type Tendencia = 'subiu' | 'manteve' | 'caiu' | 'novo'
 const TEND: Record<Tendencia, { t: string; cor: string; s: string }> = {
   subiu: { t: 'Subiu de faixa', cor: 'ok', s: '↑' }, manteve: { t: 'Manteve a faixa', cor: 'neutro', s: '=' },
@@ -46,7 +45,7 @@ export default function EvolucaoEquipe() {
       const todos = [...diretos, ...((d2 as Pessoa[]) ?? []).filter((p) => !idsDir.includes(p.id) && p.id !== eu.id)]
       const ids = todos.map((p) => p.id)
       const [r, o, f] = await Promise.all([
-        ids.length ? buscarTudo<Res>((de, ate) => supabase.from('resultados').select('pessoa_id, nota_final, nota_autoavaliacao, faixa_nome, rodada:rodadas!inner(ano, tipo)')
+        ids.length ? buscarTudo<Res>((de, ate) => supabase.from('resultados').select('pessoa_id, faixa_nome, rodada:rodadas!inner(ano, tipo)')
           .in('pessoa_id', ids).eq('rodada.tipo', 'avaliativo').range(de, ate)) : Promise.resolve([] as Res[]),
         ids.length ? buscarTudo<Obj>((de, ate) => supabase.from('pdi_objetivos').select('pessoa_id, ano, nome, status, fim, tarefas:pdi_tarefas(status)').in('pessoa_id', ids).range(de, ate)) : Promise.resolve([] as Obj[]),
         supabase.from('faixas_classificacao').select('nome, minimo, maximo').is('rodada_id', null).order('ordem'),
@@ -76,11 +75,12 @@ export default function EvolucaoEquipe() {
     const d = iFaixa(at.faixa_nome) - iFaixa(an.faixa_nome)
     return d > 0 ? 'subiu' : d < 0 ? 'caiu' : 'manteve'
   }
-  const media = (ano?: number) => {
-    const ns = ano ? time.map((p) => resDe(p.id, ano)?.nota_final).filter((n): n is number => n != null).map(Number) : []
-    return ns.length ? ns.reduce((a, b) => a + b, 0) / ns.length : null
+  // parte do time em Desenvolvido ou Consolidado no ciclo
+  const pctTopo = (ano?: number) => {
+    const rs = ano ? time.map((p) => resDe(p.id, ano)).filter(Boolean) : []
+    return rs.length ? Math.round((rs.filter((x) => iFaixa(x!.faixa_nome) >= faixas.length - 2).length / rs.length) * 100) : null
   }
-  const mT = media(aT), mAnt = media(aAnt)
+  const pT = pctTopo(aT), pAnt = pctTopo(aAnt)
   const comRes = time.filter((p) => tendencia(p.id) != null)
   const cont = (t: Tendencia) => comRes.filter((p) => tendencia(p.id) === t).length
 
@@ -114,10 +114,10 @@ export default function EvolucaoEquipe() {
 
   function exportar() {
     baixarCsv(`evolucao_equipe_${aT ?? ''}.csv`, [
-      ['Colaborador', 'Cargo', 'Gestor', ...anosTabela.flatMap((a) => [`Faixa ${a}`, `Nota ${a}`]), 'Tendência', `PDI ${anoPdi}`],
+      ['Colaborador', 'Cargo', 'Gestor', ...anosTabela.map((a) => `Faixa ${a}`), 'Tendência', `PDI ${anoPdi}`],
       ...lista.map((p) => {
         const t = tendencia(p.id); const pd = pdiDe(p.id)
-        return [p.nome, p.cargo, nomeDe[p.gestor_id ?? ''] ?? '', ...anosTabela.flatMap((a) => { const r = resDe(p.id, a); return [r?.faixa_nome ?? '', r?.nota_final == null ? '' : fmt(r.nota_final)] }),
+        return [p.nome, p.cargo, nomeDe[p.gestor_id ?? ''] ?? '', ...anosTabela.map((a) => resDe(p.id, a)?.faixa_nome ?? ''),
           t ? TEND[t].t : 'Sem resultado', pd ? `${pd.objetivos} objetivo(s), ${pd.tarefasOk}/${pd.tarefas} ações` : 'Sem PDI']
       }),
     ])
@@ -131,7 +131,7 @@ export default function EvolucaoEquipe() {
     <div className="estrategico">
       <div className="cabecalho">
         <div><div className="migalha">Visão do gestor</div><h1>Evolução da equipe</h1>
-          <span className="muted">Faixa e nota de cada liderado nos Ciclos Avaliativos, a Matriz 9box do time e o PDI. O histórico é o da pessoa, mesmo nos ciclos em que ela tinha outro gestor.</span></div>
+          <span className="muted">A faixa de cada liderado nos Ciclos Avaliativos, a Matriz 9box do time e o PDI. O histórico é o da pessoa, mesmo nos ciclos em que ela tinha outro gestor.</span></div>
         <div className="linha">
           {anos.length > 0 && <select value={aT} onChange={(e) => setAnoSel(Number(e.target.value))} aria-label="Ciclo">{[...anos].reverse().map((a) => <option key={a} value={a}>Ciclo {a}</option>)}</select>}
           <button onClick={exportar} disabled={!lista.length}>Exportar planilha</button>
@@ -155,8 +155,8 @@ export default function EvolucaoEquipe() {
               <span className="kpi-t">{TEND[t].t}</span><span className="kpi-n">{cont(t)}</span><span className="muted">{aAnt ? `de ${aAnt} para ${aT}` : 'sem ciclo anterior'}</span>
             </button>
           ))}
-          <div className="kpi-card"><span className="kpi-t">Nota média {aT}</span><span className="kpi-n">{fmt(mT)}</span>
-            <span className="muted">{mT != null && mAnt != null ? `${sinal(mT - mAnt)} sobre ${aAnt} (${fmt(mAnt)})` : 'sem comparação'}</span></div>
+          <div className="kpi-card"><span className="kpi-t">Desenvolvido ou Consolidado</span><span className="kpi-n">{pT == null ? '—' : `${pT}%`}</span>
+            <span className="muted">{pAnt != null ? `do time em ${aT} (${pAnt}% em ${aAnt})` : `do time em ${aT}`}</span></div>
         </div>
 
         <div className="painel-duas">
@@ -165,24 +165,22 @@ export default function EvolucaoEquipe() {
             <span className="muted">Quem está hoje na sua equipe, ciclo a ciclo. Clique na faixa para ver as pessoas.</span>
             {anosTabela.map((a) => {
               const rs = time.map((p) => ({ p, r: resDe(p.id, a) })).filter((x) => x.r)
-              const m = media(a)
               return (
-                <div key={a} className="dist-linha" style={{ gridTemplateColumns: '52px 1fr 64px' }}>
+                <div key={a} className="dist-linha">
                   <span>{a}</span>
                   <div className="pilha">
                     {faixas.map((f, i) => {
                       const l = rs.filter((x) => x.r!.faixa_nome === f.nome)
                       return l.length > 0 && (
                         <button key={f.nome} style={{ flex: l.length, background: COR_FAIXA[i], color: TXT_FAIXA[i] }} title={`${f.nome}: ${l.length}`}
-                          onClick={() => setDet({ titulo: `${f.nome} em ${a}`, colunas: ['Colaborador', 'Cargo', 'Nota'], linhas: l.map((x) => [x.p.nome, x.p.cargo ?? '—', fmt(x.r!.nota_final)]) })}>{l.length}</button>
+                          onClick={() => setDet({ titulo: `${f.nome} em ${a}`, colunas: ['Colaborador', 'Cargo'], linhas: l.map((x) => [x.p.nome, x.p.cargo ?? '—']) })}>{l.length}</button>
                       )
                     })}
                   </div>
-                  <span className="muted" title="Nota média">{fmt(m)}</span>
                 </div>
               )
             })}
-            <div className="legenda">{faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i] }} />{f.nome}</span>)}<span>· à direita, a nota média</span></div>
+            <div className="legenda">{faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i] }} />{f.nome}</span>)}</div>
           </section>
 
           <section className="card">
@@ -221,7 +219,7 @@ export default function EvolucaoEquipe() {
                 <tr key={p.id}>
                   <td><strong>{p.nome}</strong><div className="muted">{p.cargo ?? '—'}{!diretosIds.has(p.id) && p.gestor_id && <> · time de {nomeDe[p.gestor_id] ?? '—'}</>}</div></td>
                   {anosTabela.map((a) => { const r = resDe(p.id, a); const i = iFaixa(r?.faixa_nome ?? null)
-                    return <td key={a} className="c">{r ? <span className="pill" style={{ background: COR_FAIXA[i] ?? '#eef2f7', color: TXT_FAIXA[i] ?? '#130c0e' }} title={r.faixa_nome ?? ''}>{fmt(r.nota_final)}</span> : <span className="muted">—</span>}</td> })}
+                    return <td key={a} className="c">{r ? <span className="pill" style={{ background: COR_FAIXA[i] ?? '#eef2f7', color: TXT_FAIXA[i] ?? '#130c0e' }}>{r.faixa_nome ?? '—'}</span> : <span className="muted">—</span>}</td> })}
                   <td className="c">{t ? <span className={`pill ${TEND[t].cor}`}>{TEND[t].s} {t === 'novo' ? 'Novo' : t === 'subiu' ? 'Subiu' : t === 'caiu' ? 'Caiu' : 'Manteve'}</span> : <span className="muted">sem resultado</span>}</td>
                   <td>{pd ? <span>{pd.objetivos} objetivo(s){pd.tarefas > 0 && <span className="muted"> · {pd.tarefasOk}/{pd.tarefas} ações</span>}</span> : <span className="muted">sem PDI</span>}</td>
                   <td><button className="pequeno" onClick={() => setFicha(p.id)}>Ver evolução</button></td>
@@ -230,7 +228,7 @@ export default function EvolucaoEquipe() {
             })}</tbody>
           </table></div>
           <Paginacao total={lista.length} pagina={pag.pagina} onPagina={pag.setPagina} nome="liderados" />
-          <div className="legenda" style={{ padding: '8px 12px' }}>{faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i] }} />{f.nome}</span>)}<span>· o número é a nota final do ciclo</span></div>
+          <div className="legenda" style={{ padding: '8px 12px' }}>{faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i] }} />{f.nome}</span>)}</div>
         </section>
       </>}
 
@@ -245,14 +243,14 @@ function FichaEvolucao({ p, res, objs, faixas, box, aT, aAnt, onFechar }: {
   p: Pessoa; res: Res[]; objs: Obj[]; faixas: Faixa[]; box: (typeof BOX)[number][number] | null; aT?: number; aAnt?: number; onFechar: () => void
 }) {
   const iFaixa = (n: string | null) => faixas.findIndex((f) => f.nome === n)
-  // gráfico da nota por ciclo, com as faixas ao fundo
-  const W = 640, H = 220, pe = 40, pd = 16, pt = 14, pb = 28
+  // linha do tempo das faixas: cada faixa é um degrau (sem nota em número)
+  const W = 640, pe = 150, pd = 24, pt = 16, passo = 34
+  const H = pt + passo * Math.max(faixas.length - 1, 1) + 34
   const x = (i: number) => pe + (res.length <= 1 ? (W - pe - pd) / 2 : (i * (W - pe - pd)) / (res.length - 1))
-  const y = (n: number) => pt + (1 - (n - 1) / 3) * (H - pt - pb)
-  const pontos = res.filter((r) => r.nota_final != null)
-  const pontosAuto = res.filter((r) => r.nota_autoavaliacao != null)
-  const caminho = (l: Res[], k: 'nota_final' | 'nota_autoavaliacao') => l.map((r, j) => `${j ? 'L' : 'M'}${x(res.indexOf(r))},${y(Number(r[k]))}`).join(' ')
-  const primeiro = res.find((r) => r.nota_final != null), ultimo = [...res].reverse().find((r) => r.nota_final != null)
+  const y = (i: number) => pt + (faixas.length - 1 - i) * passo
+  const pontos = res.map((r, i) => ({ r, i, f: iFaixa(r.faixa_nome) })).filter((q) => q.f >= 0)
+  const primeiro = pontos[0], ultimo = pontos[pontos.length - 1]
+  const mud = (a: number, b: number) => (b > a ? { t: '↑ Subiu', c: 'ok' } : b < a ? { t: '↓ Caiu', c: 'erro' } : { t: '= Manteve', c: 'neutro' })
   return (
     <div className="gaveta-fundo" onClick={onFechar}>
       <aside className="gaveta" role="dialog" aria-modal="true" aria-label={`Evolução de ${p.nome}`} onClick={(e) => e.stopPropagation()}>
@@ -261,38 +259,33 @@ function FichaEvolucao({ p, res, objs, faixas, box, aT, aAnt, onFechar }: {
           <button className="pequeno" onClick={onFechar}>Fechar</button>
         </div>
 
-        {res.length === 0 ? <p className="muted">Sem resultados de Ciclo Avaliativo.</p> : <>
+        {pontos.length === 0 ? <p className="muted">Sem resultados de Ciclo Avaliativo.</p> : <>
           <div className="kpis">
-            <div className="kpi-card"><span className="kpi-t">Ciclos avaliados</span><span className="kpi-n">{res.length}</span><span className="muted">{res[0].rodada.ano} a {res[res.length - 1].rodada.ano}</span></div>
-            <div className="kpi-card"><span className="kpi-t">Nota {ultimo?.rodada.ano}</span><span className="kpi-n">{fmt(ultimo?.nota_final)}</span><span className="muted">{ultimo?.faixa_nome}</span></div>
-            {primeiro && ultimo && primeiro !== ultimo && <div className="kpi-card"><span className="kpi-t">Desde {primeiro.rodada.ano}</span><span className="kpi-n">{sinal(Number(ultimo.nota_final) - Number(primeiro.nota_final))}</span><span className="muted">{primeiro.faixa_nome} → {ultimo.faixa_nome}</span></div>}
+            <div className="kpi-card"><span className="kpi-t">Ciclos avaliados</span><span className="kpi-n">{pontos.length}</span><span className="muted">{primeiro.r.rodada.ano} a {ultimo.r.rodada.ano}</span></div>
+            <div className="kpi-card"><span className="kpi-t">Faixa em {ultimo.r.rodada.ano}</span><span className="kpi-n" style={{ fontSize: 22 }}>{ultimo.r.faixa_nome}</span></div>
+            {pontos.length > 1 && <div className="kpi-card"><span className="kpi-t">Desde {primeiro.r.rodada.ano}</span><span className="kpi-n" style={{ fontSize: 22 }}>{mud(primeiro.f, ultimo.f).t}</span><span className="muted">{primeiro.r.faixa_nome} → {ultimo.r.faixa_nome}</span></div>}
           </div>
 
-          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="Nota por ciclo">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Faixa por ciclo">
             {faixas.map((f, i) => (
               <g key={f.nome}>
-                <rect x={pe} width={W - pe - pd} y={y(Math.min(4, Number(f.maximo) + (i < faixas.length - 1 ? 0.01 : 0)))} height={y(Math.max(1, Number(f.minimo))) - y(Math.min(4, Number(f.maximo) + (i < faixas.length - 1 ? 0.01 : 0)))} fill={COR_FAIXA[i]} opacity={0.18} />
+                <rect x={pe - 6} width={W - pe - pd + 12} y={y(i) - passo / 2 + 2} height={passo - 4} rx="6" fill={COR_FAIXA[i]} opacity={0.22} />
+                <text x={pe - 14} y={y(i) + 4} fontSize="12" textAnchor="end" fill="#2f4858">{f.nome}</text>
               </g>
             ))}
-            {[1, 2, 3, 4].map((n) => <text key={n} x={pe - 8} y={y(n) + 4} fontSize="11" textAnchor="end" fill="#5b6472">{n}</text>)}
-            {res.map((r, i) => <text key={r.rodada.ano} x={x(i)} y={H - 8} fontSize="11" textAnchor="middle" fill="#5b6472">{r.rodada.ano}</text>)}
-            {pontosAuto.length > 1 && <path d={caminho(pontosAuto, 'nota_autoavaliacao')} fill="none" stroke="#8a94a6" strokeWidth="2" strokeDasharray="5 4" />}
-            {pontos.length > 1 && <path d={caminho(pontos, 'nota_final')} fill="none" stroke="#006666" strokeWidth="3" />}
-            {pontos.map((r) => <circle key={r.rodada.ano} cx={x(res.indexOf(r))} cy={y(Number(r.nota_final))} r="5" fill="#006666"><title>{`${r.rodada.ano}: ${fmt(r.nota_final)} (${r.faixa_nome})`}</title></circle>)}
-            {pontosAuto.map((r) => <circle key={'a' + r.rodada.ano} cx={x(res.indexOf(r))} cy={y(Number(r.nota_autoavaliacao))} r="3.5" fill="#8a94a6"><title>{`Autoavaliação ${r.rodada.ano}: ${fmt(r.nota_autoavaliacao)}`}</title></circle>)}
+            {res.map((r, i) => <text key={r.rodada.ano} x={x(i)} y={H - 8} fontSize="12" textAnchor="middle" fill="#5b6472">{r.rodada.ano}</text>)}
+            {pontos.length > 1 && <path d={pontos.map((q, j) => `${j ? 'L' : 'M'}${x(q.i)},${y(q.f)}`).join(' ')} fill="none" stroke="#006666" strokeWidth="3" />}
+            {pontos.map((q) => <circle key={q.r.rodada.ano} cx={x(q.i)} cy={y(q.f)} r="6" fill="#006666"><title>{`${q.r.rodada.ano}: ${q.r.faixa_nome}`}</title></circle>)}
           </svg>
-          <div className="legenda"><span><i style={{ background: '#006666' }} />Nota final</span>{pontosAuto.length > 0 && <span><i style={{ background: '#8a94a6' }} />Autoavaliação</span>}{faixas.map((f, i) => <span key={f.nome}><i style={{ background: COR_FAIXA[i], opacity: .5 }} />{f.nome}</span>)}</div>
 
           <div className="tabela-box"><table>
-            <thead><tr><th>Ciclo</th><th>Faixa</th><th className="c">Nota final</th><th className="c">Autoavaliação</th><th className="c">Variação</th></tr></thead>
-            <tbody>{[...res].reverse().map((r, k, arr) => {
-              const ant = arr[k + 1]; const i = iFaixa(r.faixa_nome)
-              const v = ant && r.nota_final != null && ant.nota_final != null ? Number(r.nota_final) - Number(ant.nota_final) : null
+            <thead><tr><th>Ciclo</th><th>Faixa</th><th>Em relação ao ciclo anterior</th></tr></thead>
+            <tbody>{[...pontos].reverse().map((q, k, arr) => {
+              const ant = arr[k + 1]; const m = ant ? mud(ant.f, q.f) : null
               return (
-                <tr key={r.rodada.ano}><td>{r.rodada.ano}</td>
-                  <td><span className="pill" style={{ background: COR_FAIXA[i] ?? '#eef2f7', color: TXT_FAIXA[i] ?? '#130c0e' }}>{r.faixa_nome ?? '—'}</span></td>
-                  <td className="c">{fmt(r.nota_final)}</td><td className="c">{fmt(r.nota_autoavaliacao)}</td>
-                  <td className="c">{v == null ? '—' : <span style={{ fontWeight: 700, color: v > 0 ? 'var(--ok)' : v < 0 ? 'var(--erro)' : 'var(--muted)' }}>{sinal(v)}</span>}</td></tr>
+                <tr key={q.r.rodada.ano}><td>{q.r.rodada.ano}</td>
+                  <td><span className="pill" style={{ background: COR_FAIXA[q.f], color: TXT_FAIXA[q.f] }}>{q.r.faixa_nome}</span></td>
+                  <td>{m ? <span className={`pill ${m.c}`}>{m.t}</span> : <span className="muted">primeiro ciclo</span>}</td></tr>
               )
             })}</tbody>
           </table></div>
