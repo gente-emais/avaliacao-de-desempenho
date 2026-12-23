@@ -67,7 +67,7 @@ export default function MinhasRodadas({ tipo }: { tipo: TipoRodada }) {
         const l = ((data as unknown as Item[]) ?? []).filter((x) =>
           // Visão do colaborador: só o que eu preencho como colaborador (autoavaliação, avaliar o gestor, pares) e o
           // registro do gestor sobre mim na Contratação e no Feedback. O que eu preencho como gestor fica na visão do gestor.
-          (x.avaliador_id === eu.id && x.grupo !== 'gestor') || (x.avaliado_id === eu.id && x.grupo === 'gestor' && tipo !== 'avaliativo' && x.status === 'concluida'))
+          (x.avaliador_id === eu.id && x.grupo !== 'gestor') || (x.avaliado_id === eu.id && x.grupo === 'gestor' && tipo !== 'avaliativo'))
         setItens(l)
       })
     // Ciclo Avaliativo: rodadas em que tenho resultado e nenhum formulário (ex.: importadas da Mindsight)
@@ -89,7 +89,8 @@ export default function MinhasRodadas({ tipo }: { tipo: TipoRodada }) {
     const titulo = recebido
       ? (tipo === 'contratacao' ? 'Sua contratação (registrada pelo gestor)' : 'Feedback que você recebeu')
       : tituloTarefa(tipo, i.grupo, i.avaliado?.nome ?? '', souAvaliado)
-    const situacao: [string, string] = tipo === 'contratacao' && recebido
+    const aguardando = recebido && i.status !== 'concluida'
+    const situacao: [string, string] = aguardando ? ['Aguardando o registro do seu gestor', 'neutro'] : tipo === 'contratacao' && recebido
       ? (aceite ? [`Ciente em ${dataHora(aceite.aceito_em)}`, 'ok'] : ['Falta o seu aceite', 'pend'])
       : [STATUS[i.status].rotulo, STATUS[i.status].classe]
     const fazer = !recebido && (i.status === 'pendente' || i.status === 'em_andamento') && i.rodada.status === 'aberta'
@@ -101,7 +102,7 @@ export default function MinhasRodadas({ tipo }: { tipo: TipoRodada }) {
           <strong>{titulo}</strong>
           <div className="linha" style={{ marginTop: 6 }}><span className={`pill ${situacao[1]}`}>{situacao[0]}</span></div>
         </div>
-        <Link className={`botao pequeno ${fazer || botao === 'Ler e dar aceite' ? 'primario' : ''}`} to={`/avaliacao/${i.id}`}>{botao}</Link>
+        {!aguardando && <Link className={`botao pequeno ${fazer || botao === 'Ler e dar aceite' ? 'primario' : ''}`} to={`/avaliacao/${i.id}`}>{botao}</Link>}
       </div>
     )
   }
